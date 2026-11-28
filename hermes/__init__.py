@@ -47,12 +47,21 @@ def _resolve_candidate(value, cwd, task_id="default"):
     Keep relative candidates anchored to the guard's explicit/simulated cwd.
     Return the lexical path too: managed symlinks must remain protected.
     """
-    raw = os.path.expandvars(str(value)).replace("\\", "/").strip("\"'")
+    def normalize(value):
+        raw = os.path.expandvars(str(value)).replace("\\", "/").strip("\"'")
+        # Win32 device/extended paths must compare like their ordinary forms.
+        if raw.startswith(("//?/", "//./")):
+            raw = raw[4:]
+            if raw[:4].lower() == "unc/":
+                raw = "//" + raw[4:]
+        return raw
+
+    raw = normalize(value)
     target = Path(raw).expanduser()
     candidate = raw if raw.startswith("/") else str(target if target.is_absolute() else cwd / target)
     try:
         from tools.file_tools import _resolve_path
-        return Path(_resolve_path(candidate, task_id))
+        return Path(normalize(_resolve_path(candidate, task_id)))
     except Exception:
         pass
     # Hermes is unavailable: cover native Windows' supported drive aliases.
@@ -230,7 +239,7 @@ class Adapter:
                 creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
             if result.returncode:
                 raise RuntimeError("hook exited unsuccessfully")
-            if not result.stdout.strip():
+            if not result.stdout:
                 return None
             value = json.loads(result.stdout)
             if not isinstance(value, dict):
@@ -301,6 +310,9 @@ class Adapter:
             return True
         # A custom HERMES_HOME need not be called .hermes. Include symlink targets.
         for plugins in (_home() / "plugins", cwd / ".hermes" / "plugins"):
+            plugins = _resolve_candidate(plugins, cwd, task_id)
+            # Native Windows Path comparisons are case-insensitive. Apply the
+            # same lexical traversal and symlink resolution to both sides.
             for candidate, parent in ((path, plugins.resolve()), (lexical, Path(os.path.abspath(plugins)))):
                 try:
                     rel = candidate.relative_to(parent)
@@ -309,7 +321,8 @@ class Adapter:
                 except ValueError:
                     pass
         # This plugin may itself be loaded from a development/custom location.
-        return path == (ROOT / "skills").resolve() or (ROOT / "skills").resolve() in path.parents
+        skills = _resolve_candidate(ROOT / "skills", cwd, task_id).resolve()
+        return path == skills or skills in path.parents
 
     def targets(self, tool, args, cwd, task_id="default"):
         paths = [args[k] for k in ("path", "file_path", "notebook_path") if isinstance(args.get(k), str)]
@@ -329,7 +342,8 @@ class Adapter:
             command = os.path.expandvars(command).replace("\\\\", "/").replace("\\", "/")
             shell_paths, destinations, unresolved = _shell_directory_targets(command, cwd, task_id)
             paths.extend(shell_paths)
-            plugins = [(_home() / "plugins").resolve(), (cwd / ".hermes/plugins").resolve()]
+            plugins = [_resolve_candidate(root, cwd, task_id).resolve()
+                       for root in (_home() / "plugins", cwd / ".hermes/plugins")]
             if unresolved and (re.search(r"skills|plugins", command, re.I)
                     or any(self.managed(p, cwd, task_id) or any(p == root or root in p.parents for root in plugins)
                            for p in destinations)):
@@ -358,7 +372,7 @@ class Adapter:
                 tool_input={"command": "\n".join("*** Update File: " + p for p in targets)},
                 cwd=str(cwd), session_id=str(kw.get("session_id") or ""))
             result = self.run("skill_edit_guard", event, _home() / "plugin-data" / "ai-employee-builders", guard=True)
-            if result:
+            if result is not None:
                 detail = result.get("hookSpecificOutput", {})
                 if result.get("decision") == "block" or detail.get("permissionDecision") == "deny":
                     return {"action": "block", "message": result.get("reason") or detail.get("permissionDecisionReason") or GUARD_ERROR}

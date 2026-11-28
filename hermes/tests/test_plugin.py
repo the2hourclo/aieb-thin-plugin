@@ -96,6 +96,46 @@ class PluginTests(unittest.TestCase):
         path = self.home / "plugins/aieb/skills/write/../write/SKILL.md"
         self.assertEqual(self.call("pre_tool_call", tool_name="patch", args={"path": str(path)})["action"], "block")
 
+    def assert_windows_path_namespaces(self):
+        for home in ("C:/review-home", "//?/C:/review-home", "//./C:/review-home"):
+            with patch.dict(os.environ, HERMES_HOME=home):
+                self.assertEqual(self.call("pre_tool_call", tool_name="terminal",
+                                           args={"command": "cd C:/review-home/plugins; npm test | tail -5"})["action"],
+                                 "block")
+                for prefix in ("\\\\?\\", "\\\\.\\"):
+                    for suffix, blocked in (
+                        (r"C:\review-home\plugins\aieb\skills\write\SKILL.md", True),
+                        (r"c:\REVIEW-HOME/plugins\aieb\skills\write\..\write\SKILL.md", True),
+                        (r"C:\proj\notes.md", False),
+                    ):
+                        target = prefix + suffix
+                        for tool, args in (("write_file", {"path": target}),
+                                           ("patch", {"patch": f"***Update File: {target}\n@@\n-old\n+new"})):
+                            with self.subTest(home=home, tool=tool, target=target):
+                                result = self.call("pre_tool_call", tool_name=tool, args=args)
+                                if blocked:
+                                    self.assertEqual(result["action"], "block")
+                                    self.assertIn("managed plugin skills", result["message"])
+                                else:
+                                    self.assertIsNone(result)
+
+    @unittest.skipUnless(os.name == "nt", "Native Windows path namespaces")
+    def test_guard_windows_path_namespaces(self):
+        self.assert_windows_path_namespaces()
+
+    @unittest.skipUnless(os.name == "nt", "Native Windows path namespaces")
+    def test_guard_windows_path_namespaces_without_hermes_resolver(self):
+        with patch.dict(sys.modules, {"tools.file_tools": None}):
+            self.assert_windows_path_namespaces()
+
+    @unittest.skipUnless(os.name == "nt", "Native Windows path namespaces")
+    def test_namespace_unc_normalization_before_hermes_resolver(self):
+        with patch("tools.file_tools._resolve_path", side_effect=lambda path, task: path) as resolve:
+            for prefix in ("\\\\?\\UNC\\", "\\\\.\\UNC\\", "//?/unc/"):
+                self.assertEqual(plugin._resolve_candidate(prefix + r"server\share\notes.md", self.cwd),
+                                 Path(r"\\server\share\notes.md"))
+                resolve.assert_called_with("//server/share/notes.md", "default")
+
     def assert_hermes_patch_headers(self):
         managed = (self.home / "plugins/aieb/skills/write/SKILL.md").as_posix()
         for header in (f"***Update File: {managed}\n@@\n-old\n+new",
@@ -351,6 +391,11 @@ class PluginTests(unittest.TestCase):
             if os.name != "nt":
                 raise
             subprocess.run(["cmd", "/c", "mklink", "/J", str(link), str(managed)], check=True, capture_output=True)
+        if os.name == "nt":
+            for prefix in ("\\\\?\\", "\\\\.\\"):
+                target = prefix + str(link / "skills/write/SKILL.md")
+                self.assertEqual(self.call("pre_tool_call", tool_name="write_file",
+                                           args={"path": target})["action"], "block")
         for command in ('cd linked-plugin; Set-Content skills/write/SKILL.md bad',
                         'cd linked-plugin; npm test | tail -5',
                         '(cd linked-plugin; rm "$target")'):
@@ -363,9 +408,12 @@ class PluginTests(unittest.TestCase):
         for failure in (OSError("crash"), subprocess.TimeoutExpired("node", 10)):
             with patch.object(plugin.subprocess, "run", side_effect=failure):
                 self.assertEqual(self.call("pre_tool_call", tool_name="write_file", args={"path": "notes.md"})["action"], "block")
-        for output in ("not json", "[]", '{"unexpected":true}'):
+        for output in (" ", "\n", "not json", "[]", "{}", "null", "false", "0", '{"unexpected":true}'):
             with patch.object(plugin.subprocess, "run", return_value=subprocess.CompletedProcess([], 0, output, "")):
-                self.assertEqual(self.call("pre_tool_call", tool_name="patch", args={"path": "notes.md"})["action"], "block")
+                self.assertEqual(self.call("pre_tool_call", tool_name="patch", args={"path": "notes.md"}),
+                                 {"action": "block", "message": plugin.GUARD_ERROR})
+        with patch.object(plugin.subprocess, "run", return_value=subprocess.CompletedProcess([], 0, "", "")):
+            self.assertIsNone(self.call("pre_tool_call", tool_name="patch", args={"path": "notes.md"}))
 
     def test_session_nudges_once_and_new_session(self):
         results = {"hookSpecificOutput": {"additionalContext": "a reminder"}}
