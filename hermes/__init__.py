@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 import re
+import shlex
 import shutil
 import subprocess
 import threading
@@ -32,6 +33,78 @@ WRITE_TOOLS = {"write_file", "patch", "skill_manage", "Write", "Edit", "apply_pa
 SHELL_TOOLS = {"terminal", "execute_code", "Bash", "PowerShell"}
 GUARD_ERROR = "Managed skill edit guard could not run; this write is blocked. Try again after repairing Node.js or the plugin."
 MANAGED = re.compile(r"(?:^|/)(?:\.claude|\.codex|\.hermes)/plugins/.*?/skills(?:/|$)", re.I)
+DIRECTORY_COMMANDS = {"cd", "set-location", "pushd", "popd", "sl", "chdir"}
+DIRECTORY_CHANGE = re.compile(
+    r"(?:^[\"']?|[;&|(){}\r\n]|&\s*[\"']|\b(?:then|do|command|builtin|call)\s+|"
+    r"\b(?:cmd(?:\.exe)?\s+/[ck]|(?:bash|sh|pwsh|powershell)(?:\.exe)?\s+-(?:c|command))\s+[\"']?)\s*"
+    r"(?:cd|set-location|pushd|popd|sl|chdir)\b|\b(?:os|process)\.chdir\s*\(", re.I)
+UNRESOLVED_SHELL_TARGET = "/.codex/plugins/hermes/skills/unresolved-shell-target"
+
+
+def _shell_directory_targets(command, cwd):
+    """Return candidate paths, resolved cd destinations and parser uncertainty.
+
+    This is Hermes-only. The shared Claude guard does not inspect Bash at all.
+    Never execute the command to discover its targets. Retain the old cwd too:
+    a failed cd followed by ';' may still execute the next write there.
+    """
+    if not DIRECTORY_CHANGE.search(command):
+        return [], set(), False
+    tokens, unresolved = [], False
+    try:
+        lexer = shlex.shlex(command, posix=True, punctuation_chars=";&|(){}<>\n")
+        lexer.whitespace = " \t\r"
+        # Keep unquoted drive letters, slashes and backslashes in one token.
+        lexer.whitespace_split = True
+        lexer.commenters = ""
+        lexer.escape = ""
+        for token in lexer:
+            tokens.append(token)
+    except ValueError:
+        unresolved = True
+    # Subshells, pipelines, expansion, globs and control flow need a real shell
+    # interpreter. Still collect literal cd destinations around opaque syntax:
+    # the caller only fails closed when managed skills may be involved.
+    if any(re.search(r"[|(){}$`%*?\[\]!#]", token) or token == "&" for token in tokens):
+        unresolved = True
+    segments, segment = [], []
+    for token in tokens + [";"]:
+        if re.fullmatch(r"[;&|(){}\n]+", token):
+            if segment:
+                segments.append(segment)
+                segment = []
+        else:
+            segment.append(token)
+    paths, cwds, destinations = [], {cwd}, set()
+    for words in segments:
+        verb = words[0].lower()
+        if verb in DIRECTORY_COMMANDS:
+            destination = words[1:]
+            if destination and destination[0].lower() in {"/d", "-path", "-literalpath"}:
+                destination = destination[1:]
+            if (verb == "popd" or len(destination) != 1 or not destination[0]
+                    or destination[0].startswith(("-", "+", "~"))
+                    or re.search(r"[|(){}$`%*?\[\]!#]", destination[0])
+                    or (":" in destination[0] and not re.match(r"^[A-Za-z]:/[^:]*$", destination[0]))):
+                unresolved = True
+                continue
+            target = Path(destination[0])
+            try:
+                resolved = {(target if target.is_absolute() else base / target).resolve() for base in cwds}
+            except (OSError, ValueError):
+                unresolved = True
+                continue
+            destinations |= resolved
+            cwds |= resolved
+            if len(cwds) > 64:
+                return paths, destinations, True
+        elif (any(word.lower() in DIRECTORY_COMMANDS or DIRECTORY_CHANGE.search(word) for word in words)
+              or verb in {"if", "then", "else", "fi", "for", "while", "do", "done", "eval", ".", "source"}):
+            unresolved = True
+        for base in cwds:
+            paths.append(str(base))
+            paths.extend(str(Path(word) if Path(word).is_absolute() else base / word) for word in words)
+    return paths, destinations, unresolved or not destinations
 
 
 def _home():
@@ -196,6 +269,13 @@ class Adapter:
             command = str(args.get("command") or args.get("code") or "")
             command = command.replace("$env:HERMES_HOME", str(_home())).replace("${HERMES_HOME}", str(_home())).replace("$HERMES_HOME", str(_home()))
             command = os.path.expandvars(command).replace("\\\\", "/").replace("\\", "/")
+            shell_paths, destinations, unresolved = _shell_directory_targets(command, cwd)
+            paths.extend(shell_paths)
+            plugins = [(_home() / "plugins").resolve(), (cwd / ".hermes/plugins").resolve()]
+            if unresolved and (re.search(r"skills|plugins", command, re.I)
+                    or any(self.managed(p, cwd) or any(p == root or root in p.parents for root in plugins)
+                           for p in destinations)):
+                paths.append(UNRESOLVED_SHELL_TARGET)
             paths.extend(re.findall(r"[\"']([^\"'\r\n]+)[\"']", command))
             paths.extend(re.findall(r"[^\s\"'`<>|;&(){}\[\],=]+", command))
             paths.append(str(cwd))

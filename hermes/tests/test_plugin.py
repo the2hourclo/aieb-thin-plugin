@@ -97,6 +97,146 @@ class PluginTests(unittest.TestCase):
         path = self.home / "plugins/aieb/skills/write/../write/SKILL.md"
         self.assertEqual(self.call("pre_tool_call", tool_name="patch", args={"path": str(path)})["action"], "block")
 
+    def test_guard_directory_change_aliases_and_chains(self):
+        managed = self.home / "plugins/aieb"
+        direct = self.call("pre_tool_call", tool_name="write_file", args={"path": str(managed / "skills/write/SKILL.md")})
+        for verb in ("cd", "Set-Location", "pushd", "sl", "chdir", "cd /d", "Set-Location -LiteralPath"):
+            for join in ("; ", " && ", "\n"):
+                command = f'{verb} "{managed.as_posix()}"{join}Set-Content skills/write/SKILL.md bad'
+                with self.subTest(command=command):
+                    self.assertEqual(self.call("pre_tool_call", tool_name="terminal", args={"command": command}), direct)
+
+    def test_guard_directory_change_all_shell_tools_and_mutations(self):
+        managed = (self.home / "plugins/aieb").as_posix()
+        for tool in sorted(plugin.SHELL_TOOLS):
+            for mutation in ("echo bad > skills/write/SKILL.md", "mv notes.md skills/write/SKILL.md",
+                             "Remove-Item skills/write/SKILL.md", "rm -rf skills/write"):
+                with self.subTest(tool=tool, mutation=mutation):
+                    key = "code" if tool == "execute_code" else "command"
+                    result = self.call("pre_tool_call", tool_name=tool, args={key: f'cd "{managed}"; {mutation}'})
+                    self.assertEqual(result["action"], "block")
+                    self.assertIn("Direct edits to managed plugin skills are blocked", result["message"])
+
+    def test_guard_tracks_multiple_relative_changes_and_workdir(self):
+        managed = self.home / "plugins/aieb"
+        commands = (
+            ('cd skills; cd write && echo bad > SKILL.md', managed),
+            ('cd skills/write; echo bad > SKILL.md', managed),
+            (f'cd "{managed.as_posix()}"; cd skills; cd write; rm SKILL.md', self.cwd),
+            ('cd "$env:HERMES_HOME/plugins/aieb"; Set-Content skills/write/SKILL.md bad', self.cwd),
+        )
+        for command, workdir in commands:
+            with self.subTest(command=command):
+                result = self.call("pre_tool_call", tool_name="terminal", args={"command": command, "workdir": str(workdir)})
+                self.assertEqual(result["action"], "block")
+
+    def test_guard_unresolved_directory_changes_mentioning_skills_fail_closed(self):
+        for command in (
+            'cd "$destination"; Set-Content skills/write/SKILL.md bad',
+            'cd "$destination"; Set-Content PLUGINS/aieb/notes.md bad',
+            'Set-Location FileSystem::unknown; Set-Content skills/write/SKILL.md bad',
+            '(cd somewhere; echo bad > skills/write/SKILL.md)',
+            'cmd /c cd somewhere && Set-Content skills/write/SKILL.md bad',
+            'os.chdir(destination); open("skills/write/SKILL.md", "w")',
+            'cd "unclosed; rm skills/write/SKILL.md',
+            'cd somewhere; Set-Content "skills/$target" bad',
+        ):
+            with self.subTest(command=command):
+                result = self.call("pre_tool_call", tool_name="terminal", args={"command": command})
+                self.assertEqual(result["action"], "block")
+                self.assertIn("Direct edits to managed plugin skills are blocked", result["message"])
+
+    def test_guard_unresolved_ordinary_directory_changes_stay_allowed(self):
+        for command in (
+            'Set-Location (Get-Content destination.txt); Set-Content notes.md bad',
+            'pushd $(cat destination); mv notes.md output.md',
+            'sl %UNKNOWN_REVIEW_DIRECTORY%; rm notes.md',
+            'chdir ~/unknown; echo bad > notes.md',
+            'cd /d C:relative; Set-Content notes.md bad',
+            'cd -; rm notes.md', 'cd; rm notes.md', 'popd; rm notes.md',
+            'cd somewhere || cd elsewhere; rm notes.md',
+            'cd somewhere | Set-Content notes.md bad',
+            'if true; then cd somewhere; fi; rm notes.md',
+            'bash -c "cd somewhere; rm notes.md"',
+            'cd somewhere; Set-Content "$target" bad',
+            '(cd src; ls *.py)', 'cd src && python -m pytest 2>&1',
+        ):
+            with self.subTest(command=command):
+                self.assertIsNone(self.call("pre_tool_call", tool_name="terminal", args={"command": command}))
+
+    def test_guard_pm_ordinary_shell_probes_stay_allowed(self):
+        (self.cwd / "src").mkdir()
+        # Exercise both native Windows backslashes and unquoted C:/ drive paths.
+        for project in {str(self.cwd), self.cwd.as_posix()}:
+            for command in (
+                'npm test | tail -5',
+                f'cd {project} && npm test',
+                f'cd {project} && npm test | tail -5',
+                'cd src && ls *.py',
+                f'cd {project}; git status',
+                f'cd {project} && python -m pytest 2>&1',
+            ):
+                with self.subTest(command=command):
+                    self.assertIsNone(self.call("pre_tool_call", tool_name="terminal", args={"command": command}))
+        # Ensure the literal absolute cd is actually resolved, not just exempted
+        # from failure. The old shlex defaults split C:/... into C, :, /... .
+        paths, destinations, unresolved = plugin._shell_directory_targets(
+            f'cd {self.cwd.as_posix()} && npm test', self.cwd)
+        self.assertFalse(unresolved)
+        self.assertIn(self.cwd.resolve(), destinations)
+        self.assertIn(str(self.cwd / "npm"), paths)
+
+    def test_guard_unresolved_commands_after_managed_cd_fail_closed(self):
+        for destination in (self.home / "plugins", self.home / "plugins/aieb",
+                            self.home / "plugins/aieb/skills/write",
+                            self.cwd / ".hermes/plugins/aieb", ROOT / "skills/write"):
+            for suffix in ('npm test | tail -5', 'ls *.py', 'Set-Content "$target" bad',
+                           'cd "$destination"; rm notes.md', 'echo "unclosed'):
+                command = f'cd "{destination.as_posix()}"; {suffix}'
+                with self.subTest(command=command):
+                    result = self.call("pre_tool_call", tool_name="terminal", args={"command": command})
+                    self.assertEqual(result["action"], "block")
+                    self.assertIn("Direct edits to managed plugin skills are blocked", result["message"])
+
+    def test_guard_literal_changes_to_authored_skills_stay_allowed(self):
+        for command in ('cd .agents; Set-Content skills/write/SKILL.md good',
+                        'pushd notes && echo good > plan.md', 'cd /d notes; rm plan.md',
+                        'Set-Location "notes with spaces"; Set-Content plan.md good',
+                        'cd notes; cd ../.agents; Set-Content skills/write/SKILL.md good'):
+            with self.subTest(command=command):
+                self.assertIsNone(self.call("pre_tool_call", tool_name="terminal", args={"command": command}))
+
+    def test_guard_commands_without_directory_changes_keep_existing_behavior(self):
+        for command in ('Set-Content notes.md "cd notes"', 'echo "cd notes"',
+                        'python -c "print(\'cd\')"', 'Set-Content "$target" bad',
+                        'echo cd notes', 'python app.py'):
+            with self.subTest(command=command):
+                self.assertIsNone(self.call("pre_tool_call", tool_name="terminal", args={"command": command}))
+
+    def test_guard_failed_cd_keeps_previous_possible_directory(self):
+        workdir = self.home / "plugins/aieb"
+        command = f'cd "{self.cwd.as_posix()}"; Set-Content skills/write/SKILL.md bad'
+        self.assertEqual(self.call("pre_tool_call", tool_name="terminal", args={"command": command, "workdir": str(workdir)})["action"], "block")
+
+    def test_guard_directory_change_resolves_symlink(self):
+        managed = self.home / "plugins/aieb"
+        managed.mkdir(parents=True)
+        link = self.cwd / "linked-plugin"
+        try:
+            link.symlink_to(managed, target_is_directory=True)
+        except OSError:
+            # Windows junctions do not need the symlink privilege.
+            if os.name != "nt":
+                raise
+            subprocess.run(["cmd", "/c", "mklink", "/J", str(link), str(managed)], check=True, capture_output=True)
+        for command in ('cd linked-plugin; Set-Content skills/write/SKILL.md bad',
+                        'cd linked-plugin; npm test | tail -5',
+                        '(cd linked-plugin; rm "$target")'):
+            with self.subTest(command=command):
+                result = self.call("pre_tool_call", tool_name="terminal", args={"command": command})
+                self.assertEqual(result["action"], "block")
+        link.unlink() if link.is_symlink() else link.rmdir()
+
     def test_guard_failure_is_closed(self):
         for failure in (OSError("crash"), subprocess.TimeoutExpired("node", 10)):
             with patch.object(plugin.subprocess, "run", side_effect=failure):
@@ -200,12 +340,13 @@ class PluginTests(unittest.TestCase):
             self.assertIsNone(self.call("pre_llm_call"))
 
     def test_update_below_hermes_minimum_uses_feed_commands(self):
-        # A second command proves the array is read from the feed, not hard-coded.
-        url = self.update_server({"hermes": {"latest": "0.3.0", "min": "0.2.0", "update_commands": [UPDATE, "echo feed-command"]}})
+        # Every feed command must use the supported install path.
+        second = UPDATE + " --auth oauth"
+        url = self.update_server({"hermes": {"latest": "0.3.0", "min": "0.2.0", "update_commands": [UPDATE, second]}})
         with patch.dict(os.environ, AIEB_VERSION_URL=url), patch.object(plugin, "START_SCRIPTS", ("update_ping",)):
             result = self.call("pre_llm_call")
         self.assertIn("below the minimum supported v0.2.0", result["context"])
-        self.assertIn(UPDATE + "; echo feed-command", result["context"])
+        self.assertIn(UPDATE + "; " + second, result["context"])
 
     def test_update_absent_or_malformed_hermes_channel_is_silent(self):
         (self.cwd / "AGENTS.md").write_text("managed-by-ai-employee-builder:intro:start v=0", encoding="utf-8")

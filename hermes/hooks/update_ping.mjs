@@ -30,6 +30,15 @@ const WORKSPACE_MAP_FILE = IS_CODEX || IS_HERMES ? "AGENTS.md" : "CLAUDE.md";
 const THROTTLE_HOURS = 24;
 const VERSION_URL = process.env.AIEB_VERSION_URL || "https://api.chiefleverageofficers.com/version";
 const TIMEOUT_MS = 3000; // short, so a slow network never stalls session start
+const HERMES_VERSION = /^[0-9]+(?:\.[0-9]+)+$/;
+const HERMES_INSTALL = /^hermes plugins install the2hourclo\/aieb-thin-plugin\/hermes(?:$|[ \t])/;
+
+function validHermesCommand(command) {
+  return typeof command === "string" && HERMES_INSTALL.test(command)
+    && !/hermes\s+plugins\s+update\b/i.test(command)
+    // Instructions must be install commands, not appended shell programs.
+    && !/[\r\n;&|`$<>]/.test(command);
+}
 
 function claudeRoot() {
   if (process.env.PLUGIN_DATA) return process.env.PLUGIN_DATA;
@@ -114,8 +123,9 @@ async function fetchRemoteVersions() {
     const channel = remote?.hermes;
     if (!channel || typeof channel !== "object" || Array.isArray(channel)
         || typeof channel.latest !== "string" || typeof channel.min !== "string"
+        || !HERMES_VERSION.test(channel.latest) || !HERMES_VERSION.test(channel.min)
         || !Array.isArray(channel.update_commands) || !channel.update_commands.length
-        || !channel.update_commands.every((cmd) => typeof cmd === "string" && cmd.trim())) return null;
+        || !channel.update_commands.every(validHermesCommand)) return null;
     return { latest: channel.latest, min: channel.min, update_commands: channel.update_commands };
   } catch {
     return null;
