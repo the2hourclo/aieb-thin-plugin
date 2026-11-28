@@ -51,12 +51,15 @@ test("Hermes rejects malformed versions and commands without throttling a later 
       for (const field of ["latest", "min"]) invalid.push({ ...valid, [field]: version });
     }
     for (const command of ["hermes plugins update ai-employee-builders", "echo feed-command", "", " ", null, 42,
+      install, install + " --force'", install + ' --force"',
+      install + " --force --auth oauth", '"' + install + ' --force"',
       install + "-wrong --force", install + "/wrong", " " + install,
       install + " --force; hermes plugins update ai-employee-builders",
       install + " --force && echo bad", install + "\nhermes plugins update ai-employee-builders",
       install + " --note 'hermes plugins update ai-employee-builders'"]) {
-      invalid.push({ ...valid, update_commands: [install + " --force", command] });
+      invalid.push({ ...valid, update_commands: [command] });
     }
+    invalid.push({ ...valid, update_commands: [install + " --force", install + " --force"] });
     for (const [index, channel] of invalid.entries()) {
       const data = path.join(dir, String(index));
       set(channel);
@@ -72,7 +75,7 @@ test("Hermes rejects malformed versions and commands without throttling a later 
 test("Hermes accepts dotted numeric release lines and supported install commands only", async () => {
   await fixture(async ({ dir, run, set }) => {
     const channels = [valid,
-      { latest: "1.2", min: "1.2", update_commands: [install, install + " --force --auth oauth"] },
+      { latest: "1.2", min: "1.2", update_commands: [" \t" + install + " --force\n"] },
       { latest: "0.1.0", min: "0.1.0", update_commands: [install + " --force"] }];
     for (const [index, channel] of channels.entries()) {
       set(channel);
@@ -81,7 +84,7 @@ test("Hermes accepts dotted numeric release lines and supported install commands
       if (index === 2) assert.equal(output, "");
       else {
         const context = JSON.parse(output).hookSpecificOutput.additionalContext;
-        for (const command of channel.update_commands) assert.ok(context.includes(command));
+        for (const command of channel.update_commands) assert.ok(context.includes(command.trim()));
         assert.match(context, index === 1 ? /below the minimum supported v1\.2/ : /v10\.0\.3/);
         assert.doesNotMatch(context, /v99\.0\.0|workspace map|hermes plugins update/);
       }

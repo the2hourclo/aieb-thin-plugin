@@ -25,7 +25,7 @@ def _version():
 
 def _authoring_skills(cwd):
     project = Path(cwd) / ".agents" / "skills"
-    return project if project.is_dir() else _home() / "skills"
+    return project if any(p.is_file() for p in project.glob("*/SKILL.md")) else _home() / "skills"
 
 
 START_SCRIPTS = ("update_ping", "retro_nudge", "onboard_nudge", "roadmap_nudge", "bet_nudge")
@@ -278,6 +278,12 @@ class Adapter:
                 paths.append(UNRESOLVED_SHELL_TARGET)
             paths.extend(re.findall(r"[\"']([^\"'\r\n]+)[\"']", command))
             paths.extend(re.findall(r"[^\s\"'`<>|;&(){}\[\],=]+", command))
+            # Bound CLI/PowerShell parameters carry their path in the same token.
+            # Bare parameters retain coverage through the ordinary token scan.
+            for token in re.findall(r"[^\s\"'`<>|;&(){}\[\],]+", command):
+                bound = re.match(r"^--?[^:=/]+[:=](.+)$", token)
+                if bound:
+                    paths.append(bound[1])
             paths.append(str(cwd))
         return paths
 

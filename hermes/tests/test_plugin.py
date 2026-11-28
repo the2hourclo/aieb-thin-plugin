@@ -97,6 +97,23 @@ class PluginTests(unittest.TestCase):
         path = self.home / "plugins/aieb/skills/write/../write/SKILL.md"
         self.assertEqual(self.call("pre_tool_call", tool_name="patch", args={"path": str(path)})["action"], "block")
 
+    def test_guard_parameter_bound_and_bare_paths(self):
+        with patch.dict(os.environ, HERMES_HOME="C:/review-home"):
+            managed = "C:/review-home/plugins/aieb/skills/write/SKILL.md"
+            for command in (f"Set-Content -LiteralPath:{managed} bad",
+                            f"Set-Content -Path={managed} bad",
+                            f"writer --output={managed}",
+                            f"echo bad | Out-File -FilePath:{managed}",
+                            f"Set-Content -LiteralPath {managed} bad",
+                            f"writer --output {managed}",
+                            f"writer --destination:{managed}"):
+                with self.subTest(command=command):
+                    result = self.call("pre_tool_call", tool_name="PowerShell", args={"command": command})
+                    self.assertEqual(result["action"], "block")
+                    self.assertIn("Direct edits to managed plugin skills are blocked", result["message"])
+            self.assertIsNone(self.call("pre_tool_call", tool_name="PowerShell",
+                                       args={"command": "Set-Content -Path:C:/proj/notes.md x"}))
+
     def test_guard_directory_change_aliases_and_chains(self):
         managed = self.home / "plugins/aieb"
         direct = self.call("pre_tool_call", tool_name="write_file", args={"path": str(managed / "skills/write/SKILL.md")})
@@ -340,13 +357,21 @@ class PluginTests(unittest.TestCase):
             self.assertIsNone(self.call("pre_llm_call"))
 
     def test_update_below_hermes_minimum_uses_feed_commands(self):
-        # Every feed command must use the supported install path.
-        second = UPDATE + " --auth oauth"
-        url = self.update_server({"hermes": {"latest": "0.3.0", "min": "0.2.0", "update_commands": [UPDATE, second]}})
+        url = self.update_server({"hermes": {"latest": "0.3.0", "min": "0.2.0", "update_commands": [UPDATE]}})
         with patch.dict(os.environ, AIEB_VERSION_URL=url), patch.object(plugin, "START_SCRIPTS", ("update_ping",)):
             result = self.call("pre_llm_call")
         self.assertIn("below the minimum supported v0.2.0", result["context"])
-        self.assertIn(UPDATE + "; " + second, result["context"])
+        self.assertIn(UPDATE, result["context"])
+
+    def test_update_rejects_inexact_commands_without_recording_success(self):
+        for index, command in enumerate((UPDATE.removesuffix(" --force"), UPDATE + "'",
+                                         UPDATE + " --auth oauth", '"' + UPDATE + '"')):
+            url = self.update_server({"hermes": {"latest": "0.3.0", "min": "0.2.0", "update_commands": [command]}})
+            data = self.base / ("invalid-update-" + str(index))
+            with self.subTest(command=command), patch.dict(os.environ, AIEB_VERSION_URL=url):
+                result = self.adapter.run("update_ping", dict(cwd=str(self.cwd)), data)
+                self.assertIsNone(result)
+                self.assertFalse((data / ".clo-os-state/ai-employee-builder-update-ping.json").exists())
 
     def test_update_absent_or_malformed_hermes_channel_is_silent(self):
         (self.cwd / "AGENTS.md").write_text("managed-by-ai-employee-builder:intro:start v=0", encoding="utf-8")
@@ -386,13 +411,20 @@ class PluginTests(unittest.TestCase):
         with patch.object(plugin, "START_SCRIPTS", ("onboard_nudge",)):
             self.assertIsNone(self.call("pre_llm_call"))
 
-    def test_empty_project_skills_take_precedence_over_home_skills(self):
+    def test_empty_project_skills_fall_back_to_home_skills(self):
         (self.cwd / ".agents/skills").mkdir(parents=True)
         skills = self.home / "skills/old-employee"
         skills.mkdir(parents=True)
         (skills / "SKILL.md").write_text("home employee", encoding="utf-8")
+        self.assertEqual(plugin._authoring_skills(self.cwd), self.home / "skills")
         with patch.object(plugin, "START_SCRIPTS", ("onboard_nudge",)):
-            self.assertIn("onboard", self.call("pre_llm_call")["context"].lower())
+            self.assertIsNone(self.call("pre_llm_call"))
+
+    def test_authored_project_skill_takes_precedence_over_home_skills(self):
+        skills = self.cwd / ".agents/skills/my-employee"
+        skills.mkdir(parents=True)
+        (skills / "SKILL.md").write_text("project employee", encoding="utf-8")
+        self.assertEqual(plugin._authoring_skills(self.cwd), skills.parent)
 
     def assert_retro_skills_path(self, use_project):
         self.start()
@@ -401,6 +433,9 @@ class PluginTests(unittest.TestCase):
         os.utime(prior, (prior.stat().st_mtime - 3600,) * 2)
         skills = self.cwd / ".agents/skills" if use_project else self.home / "skills"
         skills.mkdir(parents=True)
+        if use_project:
+            (skills / "my-employee").mkdir()
+            (skills / "my-employee/SKILL.md").write_text("project employee", encoding="utf-8")
         with patch.object(plugin, "START_SCRIPTS", ("retro_nudge",)):
             result = self.call("pre_llm_call", session_id="next-retro")
         self.assertIn(skills.as_posix() + "/", result["context"])
