@@ -45,7 +45,8 @@ import { captureAndIngest, detectRuntime } from "./lib/retrospective-ledger.mjs"
 
 const PLUGIN_NAME = "ai-employee-builder";
 const IS_CODEX = Boolean(process.env.PLUGIN_ROOT);
-const OWN_SKILLS_PATH = IS_CODEX ? ".agents/skills/" : ".claude/skills/";
+const IS_HERMES = process.env.AIEB_RUNTIME === "hermes-agent";
+const OWN_SKILLS_PATH = process.env.AIEB_AUTHORING_SKILLS ? process.env.AIEB_AUTHORING_SKILLS.replace(/\\/g, "/").replace(/\/$/, "") + "/" : (IS_CODEX || IS_HERMES ? ".agents/skills/" : ".claude/skills/");
 const RETRO_ACTION = IS_CODEX ? "the retrospective skill" : `/${PLUGIN_NAME}:retrospective`;
 
 function claudeRoot() {

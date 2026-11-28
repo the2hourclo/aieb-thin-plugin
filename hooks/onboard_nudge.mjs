@@ -42,7 +42,8 @@ import { stateFilePath, readState, onboardingComplete, xrayIsCurrent } from "./l
 const PLUGIN_NAME = "ai-employee-builder";
 const MAX_NUDGES = 3;
 const IS_CODEX = Boolean(process.env.PLUGIN_ROOT);
-const AUTHORING_SKILLS = IS_CODEX ? path.join(".agents", "skills") : path.join(".claude", "skills");
+const IS_HERMES = process.env.AIEB_RUNTIME === "hermes-agent";
+const AUTHORING_SKILLS = process.env.AIEB_AUTHORING_SKILLS || (IS_CODEX || IS_HERMES ? path.join(".agents", "skills") : path.join(".claude", "skills"));
 
 function claudeRoot() {
   if (process.env.PLUGIN_DATA) return process.env.PLUGIN_DATA;
@@ -72,8 +73,10 @@ function isFreshWorkspace(cwd) {
     // Unified state file (progress-state.yaml) present → onboarding at least started.
     if (fs.existsSync(stateFilePath(cwd))) return false;
     if (fs.existsSync(path.join(cwd, ".claude-state", "onboarding-progress.json"))) return false;
-    const skillsPath = path.join(cwd, AUTHORING_SKILLS);
-    if (fs.existsSync(skillsPath) && fs.statSync(skillsPath).isDirectory()) return false;
+    const skillsPath = path.resolve(cwd, AUTHORING_SKILLS);
+    if (fs.existsSync(skillsPath) && fs.statSync(skillsPath).isDirectory()) {
+      if ((!IS_HERMES && !process.env.AIEB_AUTHORING_SKILLS) || fs.readdirSync(skillsPath, { recursive: true }).some((name) => /(^|[\\/])SKILL\.md$/i.test(String(name)))) return false;
+    }
   } catch {
     return false;
   }

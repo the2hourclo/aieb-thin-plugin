@@ -1,3 +1,5 @@
 __pycache__/
 *.pyc
 .aieb-mcp/
+.test-runtime/
+.test-bundled-install-*/

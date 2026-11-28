@@ -3,7 +3,6 @@
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
@@ -34,7 +33,7 @@ assert.equal(coreCount, 10, "ten core files ship beside check-setup");
 const expectedFiles = 10 + builderManifest.files.length + 1;
 
 // Real projects live outside the temp folder: the readiness rule refuses temp, tmp and scratch folders.
-const scratch = fs.mkdtempSync(path.join(os.homedir(), "aieb-plugin-install-test-"));
+const scratch = fs.mkdtempSync(path.join(root, ".test-bundled-install-"));
 const projectAt = (name) => { const dir = path.join(scratch, name); fs.mkdirSync(dir, { recursive: true }); return dir; };
 try {
   // LF (or whatever this checkout has): fresh install, then a matching rerun that rewrites nothing

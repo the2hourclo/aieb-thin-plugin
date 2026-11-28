@@ -23,6 +23,20 @@ Website: [aiemployeebuilders.com](https://aiemployeebuilders.com)
 2. Start a new chat inside a Project with a folder attached (**New chat → Project → Add folder**).
 3. Type `/ai-employee-builder:setup-aieb` and select it (the chip may show `/setup-aieb`), or say **set up AI Employee Builder**.
 
+## Hermes Agent
+
+You need Hermes Agent and Node.js. Install and enable the reminders:
+
+```text
+hermes plugins install the2hourclo/aieb-thin-plugin/hermes
+hermes plugins enable ai-employee-builders
+hermes mcp add aieb --url https://api.aiemployeebuilders.com/mcp --auth oauth
+```
+
+Finish sign-in in the browser with the email you used to buy, then restart Hermes. If an existing connector needs a fresh sign-in, use `hermes mcp login aieb`. Ask Hermes to set up AI Employee Builder. Save your own AI Employees in your project's `.agents/skills/` and add that folder's absolute path to Hermes `skills.external_dirs` in `config.yaml`.
+
+To update, run `hermes plugins install the2hourclo/aieb-thin-plugin/hermes --force` and restart Hermes. To turn the reminders off, run `hermes plugins disable ai-employee-builders` and restart Hermes. See [the Hermes README](hermes/README.md) for details.
+
 ## Unlock the skills you bought
 
 1. Buy a skill or the membership at [aiemployeebuilders.com](https://aiemployeebuilders.com).
@@ -36,7 +50,7 @@ You connect each app once. If a purchase is refunded or a membership ends, paid 
 
 The plugin is intentionally thin: routing skills, commands and optional host hooks, with no paid instruction bodies. The hosted AI Employee Builders MCP server delivers licensed instructions at runtime.
 
-- MCP and OAuth resource: `https://api.chiefleverageofficers.com/mcp` (the server's existing address; the plugin and every installed client point at it)
+- Claude/Codex MCP and OAuth resource: `https://api.chiefleverageofficers.com/mcp` (unchanged for those clients). Hermes uses the connector address in its section above.
 
 ### Connection model (v0.30.0+; conversational setup in v0.31.0+; Project-folder preflight in v0.31.4)
 
@@ -62,6 +76,7 @@ The legacy `scripts/aieb-mcp-proxy.mjs` remains in this release only for rollbac
 - `skills/report-a-problem/`: helps a member send Rashid a problem report. Claude drafts it in plain words, shows the exact text, and sends it through the connector's `report_problem` tool only after the member says yes. If the connection itself is broken, the member gets the drafted report to post in the community instead.
 - `commands/`: buyer-facing setup and workflow shortcuts.
 - `hooks/`: optional onboarding, roadmap, update, and retrospective nudges on hosts that support plugin hooks, plus the opt-in local Continuous Improvement Ledger collector.
+- `hermes/`: a separate Hermes plugin, installed from this subfolder. Claude and Codex discover only the top-level component folders; they do not load its Python adapter or nested hooks.
 - `skill-telemetry/`: explicit structured feedback only; no automatic transcript capture.
 
 No transcript, prompt, uploaded file, memory, license key, or customer business data is sent as product analytics. Business content stays in the buyer's workspace. Server events are limited to pseudonymous member/connector references, skill IDs, fixed outcome categories, versions, latency, and estimated token counts.

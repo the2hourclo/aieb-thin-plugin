@@ -25,7 +25,8 @@ import path from "node:path";
 const PLUGIN_NAME = "ai-employee-builder";
 const MARKETPLACE = "aieb-thin-plugin";
 const IS_CODEX = Boolean(process.env.PLUGIN_ROOT);
-const WORKSPACE_MAP_FILE = IS_CODEX ? "AGENTS.md" : "CLAUDE.md";
+const IS_HERMES = process.env.AIEB_RUNTIME === "hermes-agent";
+const WORKSPACE_MAP_FILE = IS_CODEX || IS_HERMES ? "AGENTS.md" : "CLAUDE.md";
 const THROTTLE_HOURS = 24;
 const VERSION_URL = process.env.AIEB_VERSION_URL || "https://api.chiefleverageofficers.com/version";
 const TIMEOUT_MS = 3000; // short, so a slow network never stalls session start
@@ -80,6 +81,7 @@ function versionLess(a, b) {
 }
 
 function installedVersion() {
+  if (IS_HERMES) return process.env.AIEB_PLUGIN_VERSION || null;
   const manifests = [
     [process.env.CLAUDE_PLUGIN_ROOT, ".claude-plugin"],
     [process.env.PLUGIN_ROOT, ".codex-plugin"]
@@ -105,7 +107,16 @@ async function fetchRemoteVersions() {
       headers: { "User-Agent": "aieb-thin-plugin-update-ping/2.0" },
       signal: controller.signal
     });
-    return await response.json();
+    const remote = await response.json();
+    if (!IS_HERMES) return remote;
+    // Hermes has its own release line, even at an overridden URL. No flat-feed
+    // fallback or Claude workspace-template reminder when this channel is absent.
+    const channel = remote?.hermes;
+    if (!channel || typeof channel !== "object" || Array.isArray(channel)
+        || typeof channel.latest !== "string" || typeof channel.min !== "string"
+        || !Array.isArray(channel.update_commands) || !channel.update_commands.length
+        || !channel.update_commands.every((cmd) => typeof cmd === "string" && cmd.trim())) return null;
+    return { latest: channel.latest, min: channel.min, update_commands: channel.update_commands };
   } catch {
     return null;
   } finally {
@@ -174,14 +185,14 @@ const UPDATE_CMDS = IS_CODEX
 const FIRM =
   `[${PLUGIN_NAME} hook] The AI Employee Builder plugin shell installed here is v{have}, ` +
   `below the minimum supported v{min}. It may misbehave until updated. At a natural ` +
-  `opening, tell the user plainly and give the exact steps: ${UPDATE_CMDS}. After updating, ` +
+  `opening, tell the user plainly and give the exact steps: {update_commands}. After updating, ` +
   `suggest they say 'check my setup' so their workspace gets refreshed too. (Paid skill ` +
   `content already updates automatically — this is only the local shell.)`;
 
 const GENTLE =
   `[${PLUGIN_NAME} hook] A newer AI Employee Builder plugin shell is available (v{latest}; ` +
   `this workspace has v{have}). When there's a natural opening, ` +
-  `mention it ONCE, casually, with the steps: ${UPDATE_CMDS}, and that afterwards they can ` +
+  `mention it ONCE, casually, with the steps: {update_commands}, and that afterwards they can ` +
   `say 'check my setup' to refresh their workspace. Don't push or interrupt a task. ` +
   `(Skill content updates automatically — this only refreshes the local shell.)`;
 
@@ -243,13 +254,16 @@ async function main() {
   const have = installedVersion();
   const latest = remote.latest;
   const minimum = remote.min || remote.minimum;
+  const updateCommands = IS_HERMES
+    ? remote.update_commands.join("; ") + ', restart Hermes, then say "check my setup"'
+    : UPDATE_CMDS;
   if (!have) {
     logEvent("no-installed-version");
   } else if (minimum && versionLess(have, minimum)) {
-    parts.push(FIRM.replace("{have}", have).replace("{min}", String(minimum)));
+    parts.push(FIRM.replace("{have}", have).replace("{min}", String(minimum)).replace("{update_commands}", updateCommands));
     shellStage = "nudge-firm";
   } else if (latest && versionLess(have, latest)) {
-    parts.push(GENTLE.replace("{latest}", String(latest)).replace("{have}", have));
+    parts.push(GENTLE.replace("{latest}", String(latest)).replace("{have}", have).replace("{update_commands}", updateCommands));
     shellStage = "nudge-gentle";
   }
 

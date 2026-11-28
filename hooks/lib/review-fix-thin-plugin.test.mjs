@@ -272,7 +272,7 @@ async function updatePingOnCodex() {
 
 {
   const offenders = [];
-  const skip = new Set([".git", "scripts", "node_modules"]);
+  const skip = new Set([".git", "scripts", "node_modules", "hermes", ".test-runtime"]);
   const scan = (dir) => {
     for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
       if (skip.has(entry.name)) continue;
