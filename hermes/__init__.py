@@ -41,6 +41,18 @@ DIRECTORY_CHANGE = re.compile(
 UNRESOLVED_SHELL_TARGET = "/.codex/plugins/hermes/skills/unresolved-shell-target"
 
 
+def _shell_candidate_paths(tokens, cwds):
+    """Resolve bare and parameter-bound path candidates through the same bases."""
+    paths = []
+    for token in tokens:
+        bound = re.match(r"^--?[^:=/]+[:=](.+)$", token)
+        candidates = (token, bound[1]) if bound else (token,)
+        for candidate in candidates:
+            target = Path(os.path.expandvars(candidate)).expanduser()
+            paths.extend(str(target if target.is_absolute() else base / target) for base in cwds)
+    return paths
+
+
 def _shell_directory_targets(command, cwd):
     """Return candidate paths, resolved cd destinations and parser uncertainty.
 
@@ -103,7 +115,7 @@ def _shell_directory_targets(command, cwd):
             unresolved = True
         for base in cwds:
             paths.append(str(base))
-            paths.extend(str(Path(word) if Path(word).is_absolute() else base / word) for word in words)
+        paths.extend(_shell_candidate_paths(words, cwds))
     return paths, destinations, unresolved or not destinations
 
 
@@ -276,14 +288,10 @@ class Adapter:
                     or any(self.managed(p, cwd) or any(p == root or root in p.parents for root in plugins)
                            for p in destinations)):
                 paths.append(UNRESOLVED_SHELL_TARGET)
-            paths.extend(re.findall(r"[\"']([^\"'\r\n]+)[\"']", command))
-            paths.extend(re.findall(r"[^\s\"'`<>|;&(){}\[\],=]+", command))
-            # Bound CLI/PowerShell parameters carry their path in the same token.
-            # Bare parameters retain coverage through the ordinary token scan.
-            for token in re.findall(r"[^\s\"'`<>|;&(){}\[\],]+", command):
-                bound = re.match(r"^--?[^:=/]+[:=](.+)$", token)
-                if bound:
-                    paths.append(bound[1])
+            tokens = re.findall(r"[\"']([^\"'\r\n]+)[\"']", command)
+            tokens.extend(re.findall(r"[^\s\"'`<>|;&(){}\[\],=]+", command))
+            tokens.extend(re.findall(r"[^\s\"'`<>|;&(){}\[\],]+", command))
+            paths.extend(_shell_candidate_paths(tokens, {cwd}))
             paths.append(str(cwd))
         return paths
 

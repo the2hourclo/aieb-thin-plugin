@@ -114,6 +114,37 @@ class PluginTests(unittest.TestCase):
             self.assertIsNone(self.call("pre_tool_call", tool_name="PowerShell",
                                        args={"command": "Set-Content -Path:C:/proj/notes.md x"}))
 
+    def test_guard_parameter_paths_follow_directory_changes(self):
+        with patch.dict(os.environ, HERMES_HOME="C:/review-home"):
+            for verb, parameter in (("Set-Content", "-Path"), ("Set-Content", "-LiteralPath"),
+                                    ("Out-File", "-FilePath"), ("writer", "--output")):
+                for separator in (":", "=", " "):
+                    for destination, target, blocked in (
+                        ("C:/review-home/plugins/aieb", "skills/write/SKILL.md", True),
+                        ("C:/proj", "notes.md", False),
+                    ):
+                        command = f"cd {destination}; {verb} {parameter}{separator}{target} bad"
+                        with self.subTest(command=command):
+                            result = self.call("pre_tool_call", tool_name="PowerShell", args={"command": command})
+                            if blocked:
+                                self.assertEqual(result["action"], "block")
+                            else:
+                                self.assertIsNone(result)
+
+    def test_guard_bound_paths_keep_starting_cwd_and_fail_closed(self):
+        managed = self.home / "plugins/aieb"
+        for separator in (":", "=", " "):
+            for command, workdir in (
+                (f'cd "{self.cwd.as_posix()}"; Set-Content -Path{separator}skills/write/SKILL.md bad', managed),
+                (f'cd "$destination"; Set-Content -Path{separator}skills/write/SKILL.md bad', self.cwd),
+                (f'cd "{managed.as_posix()}"; cd skills; cd write; Set-Content -Path{separator}SKILL.md bad', self.cwd),
+                (f'cd "{managed.as_posix()}"; cd "$destination"; Set-Content -Path{separator}notes.md bad', self.cwd),
+            ):
+                with self.subTest(command=command):
+                    result = self.call("pre_tool_call", tool_name="terminal",
+                                       args={"command": command, "workdir": str(workdir)})
+                    self.assertEqual(result["action"], "block")
+
     def test_guard_directory_change_aliases_and_chains(self):
         managed = self.home / "plugins/aieb"
         direct = self.call("pre_tool_call", tool_name="write_file", args={"path": str(managed / "skills/write/SKILL.md")})

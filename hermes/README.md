@@ -52,7 +52,7 @@ The connector above supplies the licensed AI Employee Builder instructions. This
 
 The plugin keeps reminder markers and a small hook transcript under your Hermes home's `plugin-data/ai-employee-builders/` folder. That transcript contains human messages, successful write/shell call information, tool results, and final replies used by the existing bet and feedback policies. It stays on your computer. Existing optional retrospective-ledger consent is respected.
 
-Existing `.claude-state/` progress files remain supported. Onboarding and retrospective reminders use the project's `.agents/skills/` folder when it exists, including when it is empty. Only projects without that folder fall back to `$HERMES_HOME/skills`. An empty skills folder does not count as an authored AI Employee. The workspace map is `AGENTS.md`.
+Existing `.claude-state/` progress files remain supported. Onboarding and retrospective reminders use the project's `.agents/skills/` folder once it holds an AI Employee, and the Hermes skills folder (`$HERMES_HOME/skills`) otherwise. The workspace map is `AGENTS.md`.
 
 The edit guard covers file writes, patches, skill-management calls, and literal protected paths in terminal/code calls. Terminal/code inspection is conservative and can also block a read command mentioning a protected skill; use `read_file` for those reads. It cannot detect every path assembled dynamically inside arbitrary code and is not an operating-system sandbox.
 
