@@ -8,6 +8,7 @@ import os
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 import tempfile
 import threading
 import unittest
@@ -31,9 +32,7 @@ class FakeContext:
 
 class PluginTests(unittest.TestCase):
     def setUp(self):
-        runtime = ROOT / ".test-runtime"
-        runtime.mkdir(exist_ok=True)
-        self.temp = tempfile.TemporaryDirectory(dir=runtime)
+        self.temp = tempfile.TemporaryDirectory(prefix="aieb-hermes-")
         self.addCleanup(self.temp.cleanup)
         self.base = Path(self.temp.name)
         self.cwd = self.base / "workspace"
@@ -96,6 +95,81 @@ class PluginTests(unittest.TestCase):
     def test_guard_resolves_traversal_and_custom_home(self):
         path = self.home / "plugins/aieb/skills/write/../write/SKILL.md"
         self.assertEqual(self.call("pre_tool_call", tool_name="patch", args={"path": str(path)})["action"], "block")
+
+    def assert_hermes_patch_headers(self):
+        managed = (self.home / "plugins/aieb/skills/write/SKILL.md").as_posix()
+        for header in (f"***Update File: {managed}\n@@\n-old\n+new",
+                       f"***Delete File: {managed}",
+                       f"***Add File: {managed}\n+new",
+                       f"*** Move File: notes.md -> {managed}",
+                       f"***Move File: {managed} -> notes.md"):
+            for tool in ("patch", "apply_patch"):
+                with self.subTest(header=header, tool=tool):
+                    result = self.call("pre_tool_call", tool_name=tool,
+                                       args={"patch": "*** Begin Patch\n" + header + "\n*** End Patch"})
+                    self.assertEqual(result["action"], "block")
+                    self.assertIn("managed plugin skills", result["message"])
+        for header in ("*** Move File: notes.md -> other.md",
+                       "***Update File: notes.md\n@@\n-old\n+new",
+                       "***Delete File: notes.md"):
+            self.assertIsNone(self.call("pre_tool_call", tool_name="patch", args={"patch": header}))
+
+    def test_guard_uses_hermes_patch_parser(self):
+        from tools import patch_parser
+        with patch.object(patch_parser, "parse_v4a_patch", wraps=patch_parser.parse_v4a_patch) as parse:
+            self.assert_hermes_patch_headers()
+            self.assertGreater(parse.call_count, 0)
+
+    def test_guard_patch_parser_import_failure_falls_back(self):
+        with patch.dict(sys.modules, {"tools.patch_parser": None, "tools.file_tools": None}):
+            self.assert_hermes_patch_headers()
+            for header in ("*** Unreadable File: notes.md", "*** Move File: notes.md",
+                           "***Update File:"):
+                self.assertEqual(self.call("pre_tool_call", tool_name="patch",
+                                           args={"patch": header})["action"], "block")
+
+    def test_guard_patch_parser_errors_fall_back(self):
+        with patch("tools.patch_parser.parse_v4a_patch", return_value=([], "parse error")):
+            self.assert_hermes_patch_headers()
+            self.assertEqual(self.call("pre_tool_call", tool_name="patch",
+                                       args={"patch": "*** Unknown: notes.md"})["action"], "block")
+        with patch("tools.patch_parser.parse_v4a_patch", side_effect=RuntimeError("parser failed")):
+            self.assert_hermes_patch_headers()
+
+    def assert_windows_drive_aliases(self):
+        with patch.dict(os.environ, HERMES_HOME="C:/review-home"):
+            for prefix in ("/c", "/cygdrive/c", "/mnt/c"):
+                for target, blocked in ((f"{prefix}/review-home/plugins/aieb/skills/write/SKILL.md", True),
+                                        (f"{prefix}/proj/notes.md", False)):
+                    for tool, args in (("write_file", {"path": target}),
+                                       ("patch", {"patch": f"***Update File: {target}\n@@\n-old\n+new"}),
+                                       ("terminal", {"command": f"echo bad > {target}"}),
+                                       ("PowerShell", {"command": f"writer --output={target}"}),
+                                       ("terminal", {"command": f"cd {target.rsplit('/', 1)[0]}; echo bad > {target.rsplit('/', 1)[1]}"})):
+                        with self.subTest(tool=tool, args=args):
+                            result = self.call("pre_tool_call", tool_name=tool, args=args, task_id="round-7")
+                            if blocked:
+                                self.assertEqual(result["action"], "block")
+                            else:
+                                self.assertIsNone(result)
+
+    @unittest.skipUnless(os.name == "nt", "Native Windows drive aliases")
+    def test_guard_uses_hermes_path_resolver(self):
+        from tools import file_tools
+        with patch.object(file_tools, "_resolve_path", wraps=file_tools._resolve_path) as resolve:
+            self.assert_windows_drive_aliases()
+            self.assertIn(unittest.mock.call("/c/review-home/plugins/aieb/skills/write/SKILL.md", "round-7"),
+                          resolve.call_args_list)
+
+    @unittest.skipUnless(os.name == "nt", "Native Windows drive aliases")
+    def test_guard_drive_alias_import_failure_falls_back(self):
+        with patch.dict(sys.modules, {"tools.patch_parser": None, "tools.file_tools": None}):
+            self.assert_windows_drive_aliases()
+
+    @unittest.skipUnless(os.name == "nt", "Native Windows drive aliases")
+    def test_guard_path_resolver_failure_is_contained(self):
+        with patch("tools.file_tools._resolve_path", side_effect=RuntimeError("resolver failed")):
+            self.assert_windows_drive_aliases()
 
     def test_guard_parameter_bound_and_bare_paths(self):
         with patch.dict(os.environ, HERMES_HOME="C:/review-home"):

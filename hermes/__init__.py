@@ -41,19 +41,69 @@ DIRECTORY_CHANGE = re.compile(
 UNRESOLVED_SHELL_TARGET = "/.codex/plugins/hermes/skills/unresolved-shell-target"
 
 
-def _shell_candidate_paths(tokens, cwds):
+def _resolve_candidate(value, cwd, task_id="default"):
+    """Use Hermes' private resolver without letting its failures escape the guard.
+
+    Keep relative candidates anchored to the guard's explicit/simulated cwd.
+    Return the lexical path too: managed symlinks must remain protected.
+    """
+    raw = os.path.expandvars(str(value)).replace("\\", "/").strip("\"'")
+    target = Path(raw).expanduser()
+    candidate = raw if raw.startswith("/") else str(target if target.is_absolute() else cwd / target)
+    try:
+        from tools.file_tools import _resolve_path
+        return Path(_resolve_path(candidate, task_id))
+    except Exception:
+        pass
+    # Hermes is unavailable: cover native Windows' supported drive aliases.
+    if os.name == "nt":
+        match = re.match(r"^/(?:cygdrive/|mnt/)?([A-Za-z])(?:/|$)(.*)", raw)
+        if match:
+            raw = match[1].upper() + ":/" + match[2]
+    target = Path(raw).expanduser()
+    return target if target.is_absolute() else cwd / target
+
+
+def _patch_targets(patch):
+    try:
+        from tools.patch_parser import parse_v4a_patch
+        operations, error = parse_v4a_patch(patch)
+        if error:
+            raise ValueError(error)
+        paths = []
+        for operation in operations:
+            paths.append(operation.file_path)
+            if operation.new_path:
+                paths.append(operation.new_path)
+    except Exception:
+        # These are Hermes 0.19 file_tools' preflight regexes, verbatim.
+        file_header = r"^\*\*\*\s*(?:Update|Add|Delete)\s+File:\s*(.+)$"
+        move_header = r"^\*\*\*\s*Move\s+File:\s*(.+?)\s*->\s*(.+)$"
+        paths = [m[1].strip() for m in re.finditer(file_header, patch, re.M)]
+        for match in re.finditer(move_header, patch, re.M):
+            paths.extend((match[1].strip(), match[2].strip()))
+        for header in re.findall(r"^\*\*\*[^\n]*", patch, re.M):
+            if not (re.fullmatch(file_header, header) or re.fullmatch(move_header, header)
+                    or re.fullmatch(r"\*\*\*\s*(?:Begin|End) Patch\s*", header)):
+                raise ValueError("Unreadable patch header")
+    # Preserve earlier apply_patch/unified-diff coverage as well as Hermes V4A.
+    paths.extend(re.findall(r"^\*\*\*\s+Move to:\s*(.+)$", patch, re.M))
+    paths.extend(re.findall(r"^(?:---|\+\+\+)\s+(?:[ab]/)?([^\t\n]+)", patch, re.M))
+    return paths
+
+
+def _shell_candidate_paths(tokens, cwds, task_id="default"):
     """Resolve bare and parameter-bound path candidates through the same bases."""
     paths = []
     for token in tokens:
         bound = re.match(r"^--?[^:=/]+[:=](.+)$", token)
         candidates = (token, bound[1]) if bound else (token,)
         for candidate in candidates:
-            target = Path(os.path.expandvars(candidate)).expanduser()
-            paths.extend(str(target if target.is_absolute() else base / target) for base in cwds)
+            paths.extend(str(_resolve_candidate(candidate, base, task_id)) for base in cwds)
     return paths
 
 
-def _shell_directory_targets(command, cwd):
+def _shell_directory_targets(command, cwd, task_id="default"):
     """Return candidate paths, resolved cd destinations and parser uncertainty.
 
     This is Hermes-only. The shared Claude guard does not inspect Bash at all.
@@ -100,9 +150,8 @@ def _shell_directory_targets(command, cwd):
                     or (":" in destination[0] and not re.match(r"^[A-Za-z]:/[^:]*$", destination[0]))):
                 unresolved = True
                 continue
-            target = Path(destination[0])
             try:
-                resolved = {(target if target.is_absolute() else base / target).resolve() for base in cwds}
+                resolved = {_resolve_candidate(destination[0], base, task_id).resolve() for base in cwds}
             except (OSError, ValueError):
                 unresolved = True
                 continue
@@ -115,7 +164,7 @@ def _shell_directory_targets(command, cwd):
             unresolved = True
         for base in cwds:
             paths.append(str(base))
-        paths.extend(_shell_candidate_paths(words, cwds))
+        paths.extend(_shell_candidate_paths(words, cwds, task_id))
     return paths, destinations, unresolved or not destinations
 
 
@@ -135,7 +184,7 @@ def _cwd(kw):
     try:
         from tools.file_tools import _resolve_path
         return Path(_resolve_path(".", kw.get("task_id") or "default")).resolve()
-    except ImportError:
+    except Exception:
         raw = os.environ.get("TERMINAL_CWD", "")
         return Path(raw if Path(raw).is_absolute() else os.getcwd()).resolve()
 
@@ -243,10 +292,8 @@ class Adapter:
             except Exception:
                 return None
 
-    def managed(self, value, cwd):
-        raw = os.path.expandvars(str(value)).replace("\\", "/").strip("\"'")
-        expanded = Path(raw).expanduser()
-        absolute = expanded if expanded.is_absolute() else cwd / expanded
+    def managed(self, value, cwd, task_id="default"):
+        absolute = _resolve_candidate(value, cwd, task_id)
         lexical = Path(os.path.abspath(absolute))
         path = absolute.resolve()
         normalized = str(path).replace("\\", "/")
@@ -264,7 +311,7 @@ class Adapter:
         # This plugin may itself be loaded from a development/custom location.
         return path == (ROOT / "skills").resolve() or (ROOT / "skills").resolve() in path.parents
 
-    def targets(self, tool, args, cwd):
+    def targets(self, tool, args, cwd, task_id="default"):
         paths = [args[k] for k in ("path", "file_path", "notebook_path") if isinstance(args.get(k), str)]
         if tool == "skill_manage":
             name = str(args.get("name", ""))
@@ -274,24 +321,23 @@ class Adapter:
                 paths.append(str(_home() / "skills" / name / (args.get("file_path") or "SKILL.md")))
         if tool in {"patch", "apply_patch"}:
             patch = args.get("patch") or args.get("command") or ""
-            paths.extend(re.findall(r"^\*\*\*\s+(?:(?:Add|Update|Delete) File|Move to):\s*(.+)$", patch, re.M))
-            paths.extend(re.findall(r"^(?:---|\+\+\+)\s+(?:[ab]/)?([^\t\n]+)", patch, re.M))
+            paths.extend(_patch_targets(patch))
         if tool in SHELL_TOOLS:
             # Literal path coverage, including commands inside Python/JS strings.
             command = str(args.get("command") or args.get("code") or "")
             command = command.replace("$env:HERMES_HOME", str(_home())).replace("${HERMES_HOME}", str(_home())).replace("$HERMES_HOME", str(_home()))
             command = os.path.expandvars(command).replace("\\\\", "/").replace("\\", "/")
-            shell_paths, destinations, unresolved = _shell_directory_targets(command, cwd)
+            shell_paths, destinations, unresolved = _shell_directory_targets(command, cwd, task_id)
             paths.extend(shell_paths)
             plugins = [(_home() / "plugins").resolve(), (cwd / ".hermes/plugins").resolve()]
             if unresolved and (re.search(r"skills|plugins", command, re.I)
-                    or any(self.managed(p, cwd) or any(p == root or root in p.parents for root in plugins)
+                    or any(self.managed(p, cwd, task_id) or any(p == root or root in p.parents for root in plugins)
                            for p in destinations)):
                 paths.append(UNRESOLVED_SHELL_TARGET)
             tokens = re.findall(r"[\"']([^\"'\r\n]+)[\"']", command)
             tokens.extend(re.findall(r"[^\s\"'`<>|;&(){}\[\],=]+", command))
             tokens.extend(re.findall(r"[^\s\"'`<>|;&(){}\[\],]+", command))
-            paths.extend(_shell_candidate_paths(tokens, {cwd}))
+            paths.extend(_shell_candidate_paths(tokens, {cwd}, task_id))
             paths.append(str(cwd))
         return paths
 
@@ -301,13 +347,13 @@ class Adapter:
         try:
             args = args or {}
             cwd = _cwd(kw)
+            task_id = kw.get("task_id") or "default"
             if tool_name == "terminal" and args.get("workdir"):
                 # This overrides the terminal's usual task cwd for this one call.
-                workdir = Path(os.path.expandvars(args["workdir"])).expanduser()
-                cwd = (workdir if workdir.is_absolute() else cwd / workdir).resolve()
-            paths = self.targets(tool_name, args, cwd)
+                cwd = _resolve_candidate(args["workdir"], cwd, task_id).resolve()
+            paths = self.targets(tool_name, args, cwd, task_id)
             # Translate Hermes managed paths to the original guard's supported shape.
-            targets = ["/.codex/plugins/hermes/skills/managed" if self.managed(p, cwd) else str(p) for p in paths]
+            targets = ["/.codex/plugins/hermes/skills/managed" if self.managed(p, cwd, task_id) else str(p) for p in paths]
             event = dict(hook_event_name="PreToolUse", tool_name="apply_patch",
                 tool_input={"command": "\n".join("*** Update File: " + p for p in targets)},
                 cwd=str(cwd), session_id=str(kw.get("session_id") or ""))
