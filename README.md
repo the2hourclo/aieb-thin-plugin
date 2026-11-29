@@ -50,7 +50,7 @@ You connect each app once. If a purchase is refunded or a membership ends, paid 
 
 The plugin is intentionally thin: routing skills, commands and optional host hooks, with no paid instruction bodies. The hosted AI Employee Builders MCP server delivers licensed instructions at runtime.
 
-- Claude/Codex MCP and OAuth resource: `https://api.chiefleverageofficers.com/mcp` (unchanged for those clients). Hermes uses the connector address in its section above.
+- MCP and OAuth resource for every client: `https://api.aiemployeebuilders.com/mcp` (since v0.41.0). The old `https://api.chiefleverageofficers.com/mcp` still answers for connections made before that, and updating to v0.41.0 asks each member to sign in once more because the connector address changed.
 
 ### Connection model (v0.30.0+; conversational setup in v0.31.0+; Project-folder preflight in v0.31.4)
 
@@ -110,7 +110,7 @@ Both `.mcp.json` and `mcp.json` declare the remote resource:
   "mcpServers": {
     "aieb": {
       "type": "http",
-      "url": "https://api.chiefleverageofficers.com/mcp"
+      "url": "https://api.aiemployeebuilders.com/mcp"
     }
   }
 }

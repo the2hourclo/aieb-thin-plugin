@@ -3,7 +3,7 @@
   "mcpServers": {
     "aieb": {
       "type": "http",
-      "url": "https://api.chiefleverageofficers.com/mcp"
+      "url": "https://api.aiemployeebuilders.com/mcp"
     }
   }
 }

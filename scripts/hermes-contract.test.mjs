@@ -56,6 +56,6 @@ for (const file of ["README.md", "hermes/README.md"]) {
   assert.ok(read(file).includes("https://api.aiemployeebuilders.com/mcp"));
   assert.doesNotMatch(read(file), /hermes plugins update\b/);
 }
-assert.equal(json(".mcp.json").mcpServers.aieb.url, "https://api.chiefleverageofficers.com/mcp");
-assert.equal(json("mcp.json").mcpServers.aieb.url, "https://api.chiefleverageofficers.com/mcp");
+assert.equal(json(".mcp.json").mcpServers.aieb.url, "https://api.aiemployeebuilders.com/mcp");
+assert.equal(json("mcp.json").mcpServers.aieb.url, "https://api.aiemployeebuilders.com/mcp");
 console.log("hermes packaging contract: separate loader roots, connectors, versions and member instructions pass");

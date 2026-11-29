@@ -28,7 +28,7 @@ const IS_CODEX = Boolean(process.env.PLUGIN_ROOT);
 const IS_HERMES = process.env.AIEB_RUNTIME === "hermes-agent";
 const WORKSPACE_MAP_FILE = IS_CODEX || IS_HERMES ? "AGENTS.md" : "CLAUDE.md";
 const THROTTLE_HOURS = 24;
-const VERSION_URL = process.env.AIEB_VERSION_URL || "https://api.chiefleverageofficers.com/version";
+const VERSION_URL = process.env.AIEB_VERSION_URL || "https://api.aiemployeebuilders.com/version";
 const TIMEOUT_MS = 3000; // short, so a slow network never stalls session start
 const HERMES_VERSION = /^[0-9]+(?:\.[0-9]+)+$/;
 const HERMES_INSTALL = "hermes plugins install the2hourclo/aieb-thin-plugin/hermes --force";
