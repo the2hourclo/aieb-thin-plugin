@@ -1,14 +1,13 @@
 ---
-name: invitation-lens
-description: Writing employee · The selling philosophy beneath every CTA, offer, and promotional line — invite, don't push; recognition, not manipulation — plus the premium framing shifts (reserve not "lock in", included resource not "bonus"). USE WHEN user says 'apply invitation lens', 'make this less salesy', 'this feels pushy', 'soften the sell', 'invitation framing', 'invite don't sell', 'less aggressive CTA', 'sounds too salesy', or when any selling/persuasion copy needs its relationship-to-the-reader checked. Do NOT use to WRITE a CTA from scratch (→ contextual-insights-cta) or a hook (→ write-hook) — this is the LENS those skills apply.
-user-invocable: false
+name: agent-board
+description: "Builder employee · Keeps one shared board in the owner's folder of who is working on what, what is decided and what is left, so a new chat, a second person or many agents carry on without the owner explaining again. USE WHEN user says 'set up my agent board', 'what's in progress', 'who is working on what', 'carry on with the launch', 'pick up where we left off', 'park this', 'that one is done', 'is anyone else touching this', or when a job will continue in another chat, be shared with another person or agent, or end in something being sent, published or deployed. Do NOT use for bets and weekly reviews (`self-improving-ai`), the ordered steps of one big job (a Run Plan, in `meta-create-skill`), or picking the next thing to build (`whats-next`)."
 ---
 
-# invitation-lens — MCP loader
+# agent-board — MCP loader
 
 Load the licensed instructions before doing this job:
 
-`get_skill(skill_id="invitation-lens", path="SKILL.md", section="contents")`
+`get_skill(skill_id="agent-board", path="SKILL.md", section="contents")`
 
 The tool prefix varies by host. Search available and lazy-loaded tools for any name ending in `get_skill`. If none exists, run the local `check-setup` skill and follow its repair. Do not improvise install commands or versions, and never ask for a license key in chat.
 
