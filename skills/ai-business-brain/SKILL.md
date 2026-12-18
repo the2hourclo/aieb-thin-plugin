@@ -1,0 +1,16 @@
+---
+name: ai-business-brain
+description: "Installs a real Business OS workspace in ~20 minutes from an owner's existing emails, offers and client info (BUSINESS-MAP.md, surface-matched root instructions, active department folders, digital-assets/, selected client records, and 1 verified read-only live tool connection), saves approved business rules in one authoritative place, and keeps folders tidy using native file tools. USE WHEN user says 'build my business brain', 'set up my business brain', 'start my business brain', 'update my business brain', 'save this to my business brain', 'tidy my business brain', 'export my business brain for ChatGPT', or wants AI to know their business and stay organized across chats. Do NOT use for draw.io workflow audits (route to business-x-ray), building custom AI Employees (route to meta-create-skill), or free readiness audits (route to ai-employee-map)."
+---
+
+# ai-business-brain — MCP loader
+
+Load the licensed instructions before doing this job:
+
+`get_skill(skill_id="ai-business-brain", path="SKILL.md", section="contents")`
+
+The tool prefix varies by host. Search available and lazy-loaded tools for any name ending in `get_skill`. If none exists, run the local `check-setup` skill and follow its repair. Do not improvise install commands or versions, and never ask for a license key in chat.
+
+Follow the returned routing map. Fetch only the section this run needs, then fetch each workflow or reference it names (`workflows/setup-brain.md`, `workflows/capture-correction.md`, `workflows/tidy-brain.md`, `references/gold-example-northstar.md`) with the same `skill_id` and exact remote path. Those files live on the AIEB server, not local disk.
+
+If the server returns a 🔒, entitlement, or setup message, relay its explanation and next action once. Do not retry a locked call, reconstruct paid content, or claim setup is fixed before a live fetch succeeds.

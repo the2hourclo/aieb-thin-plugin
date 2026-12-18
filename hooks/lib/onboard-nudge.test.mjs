@@ -51,9 +51,13 @@ try {
   assert.ok(fresh, "a fresh workspace is nudged");
   assert.ok(fresh.includes(OFFER), "the offer line is used as written");
   assert.equal(fresh.split(OFFER).length - 1, 1, "the line appears once");
+  const brainRoute = fresh.indexOf("(0) If it asks to build, set up, update, save to, tidy, or export their Business Brain");
   const build = fresh.indexOf("(1) If it asks for an AI Employee, a job to automate, or help getting started");
   const other = fresh.indexOf("(2) If it is anything else");
-  assert.ok(build >= 0 && other > build && fresh.indexOf(OFFER) > other, "the build request is routed before the offer is allowed");
+  assert.ok(brainRoute >= 0 && build > brainRoute && other > build && fresh.indexOf(OFFER) > other, "Brain and build requests are routed before the offer is allowed");
+  assert.match(fresh, /save this to my business brain/);
+  assert.match(fresh, /export my business brain for ChatGPT/);
+  assert.match(fresh, /load the `ai-business-brain` skill directly — do NOT route to `meta-create-skill` or `onboard`/);
   assert.match(fresh, /load the `meta-create-skill` skill and follow its front door/);
   assert.match(fresh, /runs setup as part of the build, so do NOT offer onboarding separately and do NOT say the offer line in \(2\)/);
   assert.match(fresh, /offer ONCE/);
@@ -80,7 +84,9 @@ try {
   assert.equal(fire(workspace((dir) => put(dir, ".agents/skills/reply/SKILL.md", "x")), { codex: true }), null);
   assert.equal(fire(workspace((dir) => put(dir, ".claude-state/progress-state.yaml", "onboarding:\n  completed_at: 2026-09-01\n"))), null, "onboarded (state file) is silent");
   assert.equal(fire(workspace((dir) => put(dir, ".claude-state/onboarding-progress.json", JSON.stringify({ completed_at: "2026-09-01", phases: {} })))), null, "onboarded (legacy record) is silent");
-  console.log("onboard-nudge: silent after three nudges, on compaction, and once skills or onboarding exist");
+  assert.equal(fire(workspace((dir) => put(dir, "BUSINESS-MAP.md", "# Business Map\n"))), null, "existing AI Business Brain workspace (BUSINESS-MAP.md) is silent on Claude");
+  assert.equal(fire(workspace((dir) => put(dir, "BUSINESS-MAP.md", "# Business Map\n")), { codex: true }), null, "existing AI Business Brain workspace (BUSINESS-MAP.md) is silent on Codex");
+  console.log("onboard-nudge: silent after three nudges, on compaction, and once skills, BUSINESS-MAP.md, or onboarding exist");
 
   // ---- Mid-flight onboarding is unchanged --------------------------------------------------------------------------
   for (const [label, setup] of [
@@ -93,7 +99,15 @@ try {
     assert.match(midFlight, /scaffold: completed · business-os: in-progress/);
     assert.match(midFlight, /NEVER restart onboarding from scratch/);
     assert.match(midFlight, /do their thing first and offer the resume once, at a natural pause/);
+    assert.match(midFlight, /standalone AI Business Brain access.*stay on `ai-business-brain` and do NOT push Builder onboarding/);
     assert.ok(!midFlight.includes(OFFER), `${label}: the fresh-workspace offer is not made mid-flight`);
+
+    // Mid-flight state alongside BUSINESS-MAP.md stays entitlement-aware on both Claude and Codex
+    for (const codex of [false, true]) {
+      const mixed = fire(workspace((dir) => { setup(dir); put(dir, "BUSINESS-MAP.md", "# Business Map\n"); }), { codex });
+      assert.ok(mixed, `${label} (codex=${codex}): mixed mid-flight emits entitlement-aware resume`);
+      assert.match(mixed, /`BUSINESS-MAP\.md` already exists here.*stay on `ai-business-brain` and do NOT push Builder onboarding/);
+    }
   }
   console.log("onboard-nudge: the mid-flight resume branch is unchanged and never makes the fresh-workspace offer");
 } finally {

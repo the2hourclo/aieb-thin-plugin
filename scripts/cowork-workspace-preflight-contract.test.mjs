@@ -11,8 +11,9 @@ const check = read("skills/check-setup/SKILL.md");
 const command = read("commands/setup-aieb.md");
 
 const preflight = setup.indexOf("## 4. Verify the Project and folder boundary (Claude in a Project or folder)");
-const stateRead = setup.indexOf("Read `.claude-state/progress-state.yaml` first");
-assert.ok(preflight >= 0 && stateRead > preflight, "Cowork preflight must run before reading workspace state");
+const brainGuard = setup.indexOf("**Brain-only entitlement guard");
+const stateRead = setup.indexOf("read `.claude-state/progress-state.yaml` first");
+assert.ok(preflight >= 0 && brainGuard > preflight && stateRead > brainGuard, "Cowork preflight must run first, followed by Brain-only guard before reading onboarding state");
 assert.match(setup, /New chat → Project → Add folder/);
 assert.match(setup, /Do not inspect `.claude-state`, fetch `onboard`, scaffold, or write anything in temporary scratch space/);
 assert.match(setup, /Connection ✅.*Membership ✅.*Workspace ❌ no folder attached/s);
@@ -22,16 +23,31 @@ assert.match(setup, /reach this branch only after Step 4 verified an attached em
 assert.match(setup, /## 6\. Offer the private Continuous Improvement Ledger/);
 assert.match(setup, /"capture_mode": "pointer-only"/);
 assert.match(setup, /never treat local capture as consent to send product feedback/i);
+// Brain-only buyers stay on ai-business-brain BEFORE all state/resume branches, whether BUSINESS-MAP.md is missing or exists (even with unfinished YAML or legacy JSON state)
+assert.match(setup, /Brain-only entitlement guard[\s\S]*never fetch or resume `onboard`\*\*,\s*even if an unfinished `\.claude-state\/progress-state\.yaml` or legacy `\.claude-state\/onboarding-progress\.json` exists/);
+assert.match(setup, /if `BUSINESS-MAP\.md` is missing, fetch `get_skill\(skill_id: "ai-business-brain", path: "SKILL\.md", section: "contents"\)`/);
+assert.match(setup, /if `BUSINESS-MAP\.md` already exists, treat it as active Business Brain workspace evidence/);
 
 assert.doesNotMatch(check, /file checks don't apply/i);
+assert.match(check, /probe standalone access cleanly: call `get_skill` with `skill_id: ai-business-brain`/);
+assert.match(check, /do NOT diagnose a license problem or send them through account repair/);
+assert.match(check, /Authored-skill home \(Builder or full membership only\)[\s\S]*without `\.claude\/skills\/` or `\.agents\/skills\/` — do NOT flag a missing skills folder as broken or offer to create it/);
+assert.match(check, /Skill home missing \(`\.claude\/skills\/`, or `\.agents\/skills\/` on Codex — Builder or full membership only\)[\s\S]*Never flag or offer to create `\.claude\/skills\/` or `\.agents\/skills\/` on a standalone \*\*AI Business Brain\*\* plan/);
+assert.match(check, /On a standalone \*\*AI Business Brain\*\* plan, a healthy workspace with `BUSINESS-MAP\.md`[\s\S]*without `\.claude\/skills\/`, `\.agents\/skills\/`, or `\.claude-state\/`[\s\S]*not needed on Business Brain plan/);
+assert.match(check, /`BUSINESS-MAP\.md`.*valid active workspace evidence/);
+assert.match(check, /Root instructions missing or stale \(standalone AI Business Brain plan\)[\s\S]*Repair through `ai-business-brain`[\s\S]*Never fetch `onboard` or `scaffold-workspace`/);
+assert.match(check, /Template version \(Builder or full membership only\)/);
+assert.doesNotMatch(check, /\$1 trial week/i);
 assert.match(check, /Workspace ❌ no folder attached/);
 assert.match(check, /Workspace ⚠️ read-only/);
 assert.match(check, /Workspace ⚠️ wrong Project/);
 assert.match(check, /Workspace ⚠️ unverified/);
 assert.match(check, /Connection[\s\S]*Membership[\s\S]*Workspace/);
 assert.match(command, /before[^\n]*reading state or fetching onboarding/i);
+assert.match(command, /plan-aware access probe[\s\S]*standalone `ai-business-brain`/);
+assert.match(command, /standalone \*\*AI Business Brain\*\* buyers route directly to `ai-business-brain` \(never `onboard`\)/);
 
-const expectedVersion = "0.41.1";
+const expectedVersion = "0.42.0";
 for (const relative of ["plugin.json", ".claude-plugin/plugin.json", ".codex-plugin/plugin.json"]) {
   assert.equal(JSON.parse(read(relative)).version, expectedVersion, `${relative} version drifted`);
 }
@@ -39,7 +55,7 @@ const marketplace = JSON.parse(read(".claude-plugin/marketplace.json"));
 assert.equal(marketplace.metadata.version, expectedVersion);
 assert.equal(marketplace.plugins[0].version, expectedVersion);
 assert.equal(JSON.parse(read("skill-telemetry/config.json")).plugin_version, `ai-employee-builder-${expectedVersion}`);
-assert.match(read("scripts/aieb-mcp-proxy.mjs"), /return "0\.41\.1";/);
+assert.match(read("scripts/aieb-mcp-proxy.mjs"), /return "0\.42\.0";/);
 
 // Members' skill stubs are loaders; any helper a frontmatter hook needs is not shipped.
 for (const entry of fs.readdirSync(path.join(root, "skills"), { withFileTypes: true })) {

@@ -70,9 +70,10 @@ function logEvent(stage, fields = {}) {
 
 function isFreshWorkspace(cwd) {
   try {
-    // Unified state file (progress-state.yaml) present → onboarding at least started.
+    // Unified state file (progress-state.yaml) or AI Business Brain map present -> not fresh.
     if (fs.existsSync(stateFilePath(cwd))) return false;
     if (fs.existsSync(path.join(cwd, ".claude-state", "onboarding-progress.json"))) return false;
+    if (fs.existsSync(path.join(cwd, "BUSINESS-MAP.md"))) return false;
     const skillsPath = path.resolve(cwd, AUTHORING_SKILLS);
     if (fs.existsSync(skillsPath) && fs.statSync(skillsPath).isDirectory()) {
       if ((!IS_HERMES && !process.env.AIEB_AUTHORING_SKILLS) || fs.readdirSync(skillsPath, { recursive: true }).some((name) => /(^|[\\/])SKILL\.md$/i.test(String(name)))) return false;
@@ -139,6 +140,10 @@ const NUDGE_REMOTE =
   `[${PLUGIN_NAME} hook] This looks like a fresh workspace for the ai-employee-builder ` +
   "plugin — onboarding hasn't run here and no skills have been authored yet. Route the " +
   "user's FIRST message like this. " +
+  "(0) If it asks to build, set up, update, save to, tidy, or export their Business Brain (\"build my business brain\", " +
+  "\"set up my business brain\", \"start my business brain\", \"update my business brain\", \"save this to my business brain\", " +
+  "\"tidy my business brain\", \"export my business brain for ChatGPT\", \"export my business brain for Grok\"), load the `ai-business-brain` skill " +
+  "directly — do NOT route to `meta-create-skill` or `onboard` and do NOT say the offer line in (2). " +
   "(1) If it asks for an AI Employee, a job to automate, or help getting started " +
   "(build, hire or create an AI Employee; automate something; \"I don't know where to " +
   "start\"), load the `meta-create-skill` skill and follow its front door. The front " +
@@ -175,20 +180,27 @@ function summarizePhases(phases) {
     .join(" · ");
 }
 
-function buildResumeNudge(detail, xray = false) {
+function buildResumeNudge(detail, xray = false, hasBrainMap = false) {
   const resume = xray
     ? "fetch `get_skill` with `skill_id: business-x-ray`, `path: SKILL.md` and let it resume its own map " +
       "rather than restarting"
     : "fetch `get_skill` with `skill_id: onboard`, `path: SKILL.md` and let it resume (it skips completed " +
       "phases; if the in-progress step is the Business X-Ray, it hands off to `business-x-ray`, which " +
       "resumes its own map rather than restarting)";
+  const brainNote = hasBrainMap
+    ? " Note: `BUSINESS-MAP.md` already exists here — if the user asks about their Business Brain or only has " +
+      "standalone AI Business Brain access (without Builder `onboard` access), stay on `ai-business-brain` and " +
+      "do NOT push Builder onboarding or fetch locked `onboard`."
+    : " If the user only has standalone AI Business Brain access (without Builder `onboard` access), stay on " +
+      "`ai-business-brain` and do NOT push Builder onboarding or fetch locked `onboard`.";
   return (
     `[${PLUGIN_NAME} hook] This workspace is MID-ONBOARDING — setup started here but never finished.` +
     (detail ? ` Where it stands: ${detail}.` : "") +
     " If the user's first message is a greeting or open-ended ('hi', 'what's next', 'where were we'), " +
     "pick the thread up: say in ONE line where you both left off, then continue from the current step — " +
     `${resume}. NEVER restart onboarding from scratch. If the user ` +
-    "came to do something specific, do their thing first and offer the resume once, at a natural pause."
+    "came to do something specific, do their thing first and offer the resume once, at a natural pause." +
+    brainNote
   );
 }
 
@@ -223,6 +235,7 @@ async function main() {
   // Prefer the unified progress-state.yaml; fall back to the legacy JSON.
   const unified = readState(cwd);
   const legacy = readOnboardingProgress(cwd);
+  const hasBrainMap = fs.existsSync(path.join(cwd, "BUSINESS-MAP.md"));
   if (unified && !onboardingComplete(unified)) {
     const ob = unified.onboarding && typeof unified.onboarding === "object" ? unified.onboarding : {};
     const nx = unified.next && typeof unified.next === "object" ? unified.next : {};
@@ -235,7 +248,7 @@ async function main() {
       .join("; ");
     process.stdout.write(
       JSON.stringify({
-        hookSpecificOutput: { hookEventName: "SessionStart", additionalContext: buildResumeNudge(bits, xrayIsCurrent(unified)) }
+        hookSpecificOutput: { hookEventName: "SessionStart", additionalContext: buildResumeNudge(bits, xrayIsCurrent(unified), hasBrainMap) }
       })
     );
     logEvent("resume-context-emitted", { src: "yaml" });
@@ -247,7 +260,7 @@ async function main() {
       .join("; ");
     process.stdout.write(
       JSON.stringify({
-        hookSpecificOutput: { hookEventName: "SessionStart", additionalContext: buildResumeNudge(bits, xrayIsCurrent({ onboarding: legacy })) }
+        hookSpecificOutput: { hookEventName: "SessionStart", additionalContext: buildResumeNudge(bits, xrayIsCurrent({ onboarding: legacy }), hasBrainMap) }
       })
     );
     logEvent("resume-context-emitted", { src: "legacy" });

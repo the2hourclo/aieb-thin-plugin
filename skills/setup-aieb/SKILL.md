@@ -45,9 +45,9 @@ If Codex presents a hook review for this non-managed plugin, the user may review
 
 ## 1. Connect through the browser when needed
 
-Call `get_skill` with `skill_id: meta-create-skill` and `path: SKILL.md`.
+Call `get_skill` with `skill_id: meta-create-skill` and `path: SKILL.md`. If that returns a wrong-tier/locked response and the buyer purchased **AI Business Brain**, call `get_skill` with `skill_id: ai-business-brain`, `path: SKILL.md`, `section: contents` instead to verify their AI Business Brain access (do not send a Business Brain buyer into a paywall or renewal screen).
 
-- **Paid skill loads:** the remote connector and paid entitlement are working. Tell the member in one sentence ("You're connected, and your AI Employee Builders membership is active.") and continue to Step 2.
+- **Paid skill loads (`meta-create-skill` or `ai-business-brain`):** the remote connection and paid access are working. Tell the member in one sentence ("You're connected, and your access is active.") and continue to Step 2.
 - **The host opens or requests authentication:** tell the user to click **Connect**. The first-party browser page tries, in order: purchase from this browser, existing course account, verified Google email, then Lemon Squeezy key as a fallback. Existing members already linked in Neon should need only one click.
 - **The response says AIEB is securely connected but member setup is still needed:** OAuth succeeded. Do not reconnect and do not send the user to a checkout form. Continue to Step 2 and complete the four answers in this conversation.
 - **Authentication is missing, expired, or revoked:** use the host's native AIEB connector control to connect again, then retry the paid fetch once. In the Claude app, open **Customize → Connectors → aieb** and reconnect; disconnect first only when the host falsely leaves the expired authorization marked **Connected**. OAuth refresh normally happens silently; do not force reconnection for a transient tool error.
@@ -93,7 +93,9 @@ If the host cannot establish read/write access, mark the workspace **unverified*
 
 ## 5. Continue the workspace instead of restarting it
 
-Read `.claude-state/progress-state.yaml` first. Despite its historical name, `.claude-state/` is shared AIEB product state across supported clients. Treat `.claude-state/onboarding-progress.json` only as a fallback when the YAML is absent.
+**Brain-only entitlement guard (check BEFORE reading `.claude-state/` or resuming `onboard`):** if Step 1 verified **AI Business Brain** only (without Builder or full-membership access), stay on the AI Business Brain path — **never fetch or resume `onboard`**, even if an unfinished `.claude-state/progress-state.yaml` or legacy `.claude-state/onboarding-progress.json` exists in this folder. On Claude in a Project or folder, reach this branch only after Step 4 verified an attached empty readable/writable root, or after the user explicitly confirmed the named non-empty root. Check `BUSINESS-MAP.md` in the workspace root: if `BUSINESS-MAP.md` is missing, fetch `get_skill(skill_id: "ai-business-brain", path: "SKILL.md", section: "contents")` and follow it; if `BUSINESS-MAP.md` already exists, treat it as active Business Brain workspace evidence (confirm the existing Brain workspace is ready, continue the user's task, or offer `tidy my business brain` / `update my business brain` through `ai-business-brain` without re-onboarding).
+
+For Builder or full-membership accounts, read `.claude-state/progress-state.yaml` first. Despite its historical name, `.claude-state/` is shared AIEB product state across supported clients. Treat `.claude-state/onboarding-progress.json` only as a fallback when the YAML is absent.
 
 - **Neither state file exists:** fetch `get_skill(skill_id: "onboard", path: "SKILL.md")` and follow it end to end. On Claude in a Project or folder, reach this branch only after Step 4 verified an attached empty readable/writable root, or after the user explicitly confirmed the named non-empty root. Pass that boundary decision into the handoff so onboarding cannot treat scratch space or an unconfirmed repository as its workspace.
 - **`onboarding.completed_at` exists:** do not re-onboard. Continue the user's task; offer `check-setup` only for a missing or stale managed workspace block.

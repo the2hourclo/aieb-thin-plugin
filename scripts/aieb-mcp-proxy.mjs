@@ -39,7 +39,7 @@ const PROXY_VERSION = (() => {
       // Try the next supported manifest shape.
     }
   }
-  return "0.41.1";
+  return "0.42.0";
 })();
 
 // Served ONCE per session via MCP initialize `instructions` (the host loads it
@@ -48,9 +48,11 @@ const PROXY_VERSION = (() => {
 // every entry fetch). Keep in lockstep with the server's slim-wrapper gate.
 const SERVER_INSTRUCTIONS =
   `AI Employee Builder (AIEB) conventions — they govern every skill fetched with get_skill:\n` +
-  `1. Skills are delivered by this MCP, not local disk. Whenever fetched instructions name a file path inside ` +
+  `1. Skills are delivered by this MCP, not local disk. Whenever fetched instructions name a bundled file path inside ` +
   `the skill (workflows/…, references/…, templates/…, examples/…, scripts/…), fetch it with get_skill using that ` +
-  `exact path and the same skill_id — never the local filesystem. To run a script, fetch its text, write it to a ` +
+  `exact path and the same skill_id — do not read bundled skill files from local disk. Read and write the user's own ` +
+  `workspace files (BUSINESS-MAP.md, CLAUDE.md, AGENTS.md, digital-assets/, client records, department folders) with ` +
+  `native local file tools. To run a bundled script, fetch its text, write it to a ` +
   `local working file, then execute it.\n` +
   `2. Cross-skill calls: when instructions name another skill (e.g. "invoke perspective-shift"), fetch it with ` +
   `get_skill using that name as skill_id.\n` +
