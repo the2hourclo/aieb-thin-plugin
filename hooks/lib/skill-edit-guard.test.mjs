@@ -47,6 +47,17 @@ test("allows user-authored workspace skills and unrelated files", () => {
   assert.equal(runGuard({ tool_name: "Write", tool_input: { file_path: "notes/plan.md" } }), null);
 });
 
+test("denies shell writes to managed plugin skills while allowing read-only shell inspection", () => {
+  assertDenied(runGuard({
+    tool_name: "Bash",
+    tool_input: { command: "echo hi > ~/.claude/plugins/cache/aieb/skills/write/SKILL.md" }
+  }));
+  assert.equal(runGuard({
+    tool_name: "Bash",
+    tool_input: { command: "cat ~/.claude/plugins/cache/aieb/skills/write/SKILL.md" }
+  }), null);
+});
+
 test("malformed input emits no unsupported decision", () => {
   assert.equal(runGuard("not json"), null);
 });

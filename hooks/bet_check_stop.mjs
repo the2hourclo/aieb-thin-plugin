@@ -140,6 +140,33 @@ function resultText(content) {
   return "";
 }
 
+const HEAD_TRANSCRIPT_BYTES = 16 * 1024;
+const TAIL_TRANSCRIPT_BYTES = 1024 * 1024;
+
+function readBoundedTranscript(filePath) {
+  const stat = fs.statSync(filePath);
+  if (stat.size <= HEAD_TRANSCRIPT_BYTES + TAIL_TRANSCRIPT_BYTES) {
+    return fs.readFileSync(filePath, "utf8");
+  }
+  const fd = fs.openSync(filePath, "r");
+  try {
+    const headBuf = Buffer.allocUnsafe(HEAD_TRANSCRIPT_BYTES);
+    const headBytes = fs.readSync(fd, headBuf, 0, HEAD_TRANSCRIPT_BYTES, 0);
+    const headStr = headBuf.subarray(0, headBytes).toString("utf8");
+    const lastHeadNl = headStr.lastIndexOf("\n");
+    const cleanHead = lastHeadNl >= 0 ? headStr.slice(0, lastHeadNl) : headStr;
+
+    const tailBuf = Buffer.allocUnsafe(TAIL_TRANSCRIPT_BYTES);
+    const tailBytes = fs.readSync(fd, tailBuf, 0, TAIL_TRANSCRIPT_BYTES, stat.size - TAIL_TRANSCRIPT_BYTES);
+    const tailStr = tailBuf.subarray(0, tailBytes).toString("utf8");
+    const firstTailNl = tailStr.indexOf("\n");
+    const cleanTail = firstTailNl >= 0 ? tailStr.slice(firstTailNl + 1) : tailStr;
+    return cleanHead + "\n" + cleanTail;
+  } finally {
+    fs.closeSync(fd);
+  }
+}
+
 // What this chat changed, and whether it already saved a bet or said "No bet:".
 // A tool call counts only once its result came back without an error.
 function readTranscript(file, cwd) {
@@ -148,7 +175,7 @@ function readTranscript(file, cwd) {
   let noBet = false;
   let since = Infinity; // when this chat began: its earliest record timestamp
   const root = path.resolve(cwd);
-  for (const raw of fs.readFileSync(file, "utf8").split(/\r?\n/)) {
+  for (const raw of readBoundedTranscript(file).split(/\r?\n/)) {
     if (!raw.trim()) continue;
     let rec;
     try { rec = JSON.parse(raw); } catch { continue; }

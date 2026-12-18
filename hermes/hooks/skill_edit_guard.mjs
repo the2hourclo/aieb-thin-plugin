@@ -22,10 +22,18 @@ function pathsFromPatch(command) {
   return paths;
 }
 
+const SHELL_WRITE_HINT = /(?:>>?|\b(?:tee|sed\s+-i|perl\s+-i|cp|mv|rm|Set-Content|Add-Content|Out-File|Copy-Item|Move-Item|Remove-Item)\b)/i;
+
 function targetPaths(payload) {
   const tool = String(payload?.tool_name || "");
-  if (tool === "Edit" || tool === "Write") return [normalizePath(payload?.tool_input?.file_path)];
+  if (tool === "Edit" || tool === "Write" || tool === "MultiEdit") {
+    return [normalizePath(payload?.tool_input?.file_path)];
+  }
   if (tool === "apply_patch") return pathsFromPatch(payload?.tool_input?.command);
+  if (tool === "Bash" || tool === "PowerShell") {
+    const cmd = String(payload?.tool_input?.command || "").replace(/\\/g, "/");
+    if (SHELL_WRITE_HINT.test(cmd) && MANAGED_PLUGIN_SKILL.test(cmd)) return [cmd];
+  }
   return [];
 }
 

@@ -224,11 +224,29 @@ function userContentText(content) {
     .join("\n");
 }
 
+const MAX_TRANSCRIPT_BYTES = 1024 * 1024; // 1 MiB tail cap prevents SessionStart timeouts on huge transcripts
+
+function readTranscriptTail(filePath, maxBytes = MAX_TRANSCRIPT_BYTES) {
+  const stat = fs.statSync(filePath);
+  if (stat.size <= maxBytes) return fs.readFileSync(filePath, "utf8");
+  const fd = fs.openSync(filePath, "r");
+  try {
+    const start = stat.size - maxBytes;
+    const buf = Buffer.allocUnsafe(maxBytes);
+    const bytesRead = fs.readSync(fd, buf, 0, maxBytes, start);
+    const chunk = buf.subarray(0, bytesRead).toString("utf8");
+    const firstNewline = chunk.indexOf("\n");
+    return firstNewline >= 0 ? chunk.slice(firstNewline + 1) : chunk;
+  } finally {
+    fs.closeSync(fd);
+  }
+}
+
 // null = unreadable (caller must not treat it as "scanned, nothing found").
 function userMessagesFromTranscript(transcript) {
   let body;
   try {
-    body = fs.readFileSync(transcript, "utf8");
+    body = readTranscriptTail(transcript);
   } catch {
     return null;
   }

@@ -21,6 +21,19 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import tls from "node:tls";
+
+// Trust OS certificate store (Norton, Zscaler, corporate TLS proxies on Windows/macOS).
+try {
+  if (tls.getCACertificates && tls.setDefaultCACertificates) {
+    const sys = tls.getCACertificates("system");
+    if (sys && sys.length) {
+      tls.setDefaultCACertificates([...tls.getCACertificates("default"), ...sys]);
+    }
+  }
+} catch {
+  // Fall back to Node's compiled Mozilla CA store.
+}
 
 const PLUGIN_NAME = "ai-employee-builder";
 const MARKETPLACE = "aieb-thin-plugin";
