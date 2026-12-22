@@ -151,7 +151,7 @@ const NUDGE_REMOTE =
   "onboarding separately and do NOT say the offer line in (2). " +
   "(1b) If it asks for help getting started (\"help me get started\", \"I just installed this\", \"I don't know " +
   "where to start\"), call `find_skill` with the query \"help me get started\" and open the unlocked skill it names: plans " +
-  "start in different places, and only the server knows this member's plan. If it names none, load `meta-create-skill`. Don't say the offer line in (2). " +
+  "start in different places, and only the server knows this member's plan. If it names none, don't open a skill as a guess: ask what they want done first, then call `find_skill` with their answer. Don't say the offer line in (2). " +
   "(2) If it is anything else, do what they asked first. Then, at a natural pause, " +
   `offer ONCE, casually: "${FRESH_OFFER_LINE}" On a yes, follow (1b), or (1) if they name a job to automate. Many buyers install this into an ` +
   "existing project, so don't push a folder scaffold on them — if the user says no, " +

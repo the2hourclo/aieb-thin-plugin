@@ -63,6 +63,9 @@ try {
   assert.match(fresh, /\(1b\) If it asks for help getting started/);
   assert.match(fresh, /call `find_skill` with the query "help me get started" and open the unlocked skill it names/);
   assert.match(fresh, /On a yes, follow \(1b\)/);
+  const startRule = fresh.slice(fresh.indexOf("(1b) If it asks"), other);
+  assert.doesNotMatch(startRule, /meta-create-skill|ai-business-brain|business-x-ray/, "no match never sends a member to a skill their plan may not include");
+  assert.match(startRule, /If it names none, don't open a skill as a guess: ask what they want done first, then call `find_skill` with their answer/);
   assert.match(fresh, /offer ONCE/);
   assert.match(fresh, /if the user says no, accept it gracefully and stay silent/);
   assert.match(fresh, /\(3\) If their first message is already about onboarding/);
