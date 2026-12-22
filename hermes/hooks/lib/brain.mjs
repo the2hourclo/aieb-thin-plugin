@@ -84,6 +84,17 @@ export function relativeTo(root, target) {
   return rel;
 }
 
+// A path the way an agent writes it, made absolute. On Windows, Git Bash writes
+// C:/work as /c/work (WSL and Cygwin as /mnt/c and /cygdrive/c).
+export function resolveFrom(from, value) {
+  const home = slash(process.env.HOME || process.env.USERPROFILE || "~");
+  const text = slash(resolveFrom.native(value)).replace(/^(~|\$HOME|\$\{HOME\})(?=\/|$)/, () => home).replace(/^\$(PWD|\{PWD\})(?=\/|$)/, ".");
+  return path.resolve(resolveFrom.native(from), text);
+}
+resolveFrom.native = (value, platform = process.platform) => platform === "win32"
+  ? String(value || "").replace(/(^|[\s"'`=(<>@:])\/(?:mnt\/|cygdrive\/)?([a-z])(?=\/)/gi, "$1$2:")
+  : String(value || "");
+
 export async function readEvent() {
   let data = "";
   process.stdin.setEncoding("utf8");

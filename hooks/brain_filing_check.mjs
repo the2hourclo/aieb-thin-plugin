@@ -117,7 +117,7 @@ function filed(root, map, rel) {
   const parts = rel.split("/");
   const has = (text, entry) => {
     const esc = entry.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    return new RegExp(`(^|[^\\w./-])(\\./)?${esc}(?!/?[\\w-])`, "im").test(text);
+    return new RegExp(`(^|[^\\w./-])(\\./)?${esc}(?!/?[\\w-]|\\.\\w|~)`, "im").test(text);
   };
   const ends = [parts.length]; // how many parts of the path each accepted entry spans
   for (let i = parts.length - 1; i >= 0; i--) {

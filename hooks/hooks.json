@@ -18,7 +18,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/brain_private_guard.mjs\"; exit 0",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/brain_private_guard.mjs\" 2>/dev/null; exit 0",
             "commandWindows": "node -e \"const { pathToFileURL } = require('node:url'); import(pathToFileURL((process.env.PLUGIN_ROOT || process.env.CLAUDE_PLUGIN_ROOT) + '/hooks/brain_private_guard.mjs').href).catch(() => {})\"",
             "timeout": 10,
             "onFailure": "continue"
@@ -37,7 +37,7 @@
           },
           {
             "type": "command",
-            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/brain_filing_check.mjs\"; exit 0",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/brain_filing_check.mjs\" 2>/dev/null; exit 0",
             "commandWindows": "node -e \"const { pathToFileURL } = require('node:url'); import(pathToFileURL((process.env.PLUGIN_ROOT || process.env.CLAUDE_PLUGIN_ROOT) + '/hooks/brain_filing_check.mjs').href).catch(() => {})\"",
             "timeout": 15,
             "onFailure": "continue"
