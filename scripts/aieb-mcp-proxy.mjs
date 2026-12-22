@@ -39,7 +39,7 @@ const PROXY_VERSION = (() => {
       // Try the next supported manifest shape.
     }
   }
-  return "0.42.0";
+  return "0.43.0";
 })();
 
 // Served ONCE per session via MCP initialize `instructions` (the host loads it
