@@ -9,7 +9,8 @@
  * roadmap_nudge, which owns the post-onboarding ladder):
  *   - FRESH (no state, no skills)      → a first message that asks for an AI Employee
  *     goes to the meta-create-skill front door (it runs setup as part of the build);
- *     anything else gets ONE offer to build the first AI Employee (max 3 nudges)
+ *     "help me get started" asks find_skill, which knows the plan (a $7 Brain buyer
+ *     can't open meta-create-skill); anything else gets ONE offer to help (max 3 nudges)
  *   - MID-ONBOARDING (state, not done) → inject the resume context EVERY
  *     session, with the current phase/step, so a buyer who says "hi" gets
  *     picked up exactly where they left off (e.g. scaffold done, Business
@@ -124,8 +125,8 @@ function bumpCount(counterFile, cwd, newCount) {
 // The one line a member may be offered on a fresh workspace. Change the wording
 // here and nowhere else; the tests read this constant from the source.
 const FRESH_OFFER_LINE =
-  "Looks like AI Employee Builders is freshly installed here. Want to build your first AI Employee? " +
-  "Tell me the job you'd like help with, and I'll set up your workspace as part of it.";
+  "Looks like AI Employee Builders is freshly installed here. Want me to help you get started? " +
+  "I'll set things up around your business, one step at a time.";
 
 // The hook runs before the member's first message exists, so it hands the model a
 // conditional instruction: a build request goes straight to the front door, which
@@ -144,13 +145,15 @@ const NUDGE_REMOTE =
   "\"set up my business brain\", \"start my business brain\", \"update my business brain\", \"save this to my business brain\", " +
   "\"tidy my business brain\", \"export my business brain for ChatGPT\", \"export my business brain for Grok\"), load the `ai-business-brain` skill " +
   "directly — do NOT route to `meta-create-skill` or `onboard` and do NOT say the offer line in (2). " +
-  "(1) If it asks for an AI Employee, a job to automate, or help getting started " +
-  "(build, hire or create an AI Employee; automate something; \"I don't know where to " +
-  "start\"), load the `meta-create-skill` skill and follow its front door. The front " +
+  "(1) If it asks for an AI Employee or a job to automate (build, hire or create an AI " +
+  "Employee; automate something), load the `meta-create-skill` skill and follow its front door. The front " +
   "door checks the folder and runs setup as part of the build, so do NOT offer " +
   "onboarding separately and do NOT say the offer line in (2). " +
+  "(1b) If it asks for help getting started (\"help me get started\", \"I just installed this\", \"I don't know " +
+  "where to start\"), call `find_skill` with the query \"help me get started\" and open the unlocked skill it names: plans " +
+  "start in different places, and only the server knows this member's plan. If it names none, load `meta-create-skill`. Don't say the offer line in (2). " +
   "(2) If it is anything else, do what they asked first. Then, at a natural pause, " +
-  `offer ONCE, casually: "${FRESH_OFFER_LINE}" Many buyers install this into an ` +
+  `offer ONCE, casually: "${FRESH_OFFER_LINE}" On a yes, follow (1b), or (1) if they name a job to automate. Many buyers install this into an ` +
   "existing project, so don't push a folder scaffold on them — if the user says no, " +
   "accept it gracefully and stay silent. " +
   "(3) If their first message is already about onboarding (\"onboard me\", \"set up my " +

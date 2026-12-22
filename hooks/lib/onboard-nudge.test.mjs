@@ -16,8 +16,8 @@ const source = fs.readFileSync(hook, "utf8").replace(/\r\n/g, "\n");
 const constant = /const FRESH_OFFER_LINE =\n((?:\s+"(?:[^"\\]|\\.)*"(?: \+)?\n?)+);/.exec(source);
 assert.ok(constant, "the offer line is one constant in the hook source");
 const OFFER = [...constant[1].matchAll(/"((?:[^"\\]|\\.)*)"/g)].map((m) => JSON.parse(`"${m[1]}"`)).join("");
-assert.equal(OFFER, "Looks like AI Employee Builders is freshly installed here. Want to build your first AI Employee? Tell me the job you'd like help with, and I'll set up your workspace as part of it.");
-assert.equal(source.split("Want to build your first AI Employee?").length - 1, 1, "the wording lives in exactly one place");
+assert.equal(OFFER, "Looks like AI Employee Builders is freshly installed here. Want me to help you get started? I'll set things up around your business, one step at a time.");
+assert.equal(source.split("Want me to help you get started?").length - 1, 1, "the wording lives in exactly one place");
 
 const temp = fs.mkdtempSync(path.join(os.tmpdir(), "aieb-onboard-nudge-"));
 let scenario = 0;
@@ -52,7 +52,7 @@ try {
   assert.ok(fresh.includes(OFFER), "the offer line is used as written");
   assert.equal(fresh.split(OFFER).length - 1, 1, "the line appears once");
   const brainRoute = fresh.indexOf("(0) If it asks to build, set up, update, save to, tidy, or export their Business Brain");
-  const build = fresh.indexOf("(1) If it asks for an AI Employee, a job to automate, or help getting started");
+  const build = fresh.indexOf("(1) If it asks for an AI Employee or a job to automate");
   const other = fresh.indexOf("(2) If it is anything else");
   assert.ok(brainRoute >= 0 && build > brainRoute && other > build && fresh.indexOf(OFFER) > other, "Brain and build requests are routed before the offer is allowed");
   assert.match(fresh, /save this to my business brain/);
@@ -60,6 +60,9 @@ try {
   assert.match(fresh, /load the `ai-business-brain` skill directly — do NOT route to `meta-create-skill` or `onboard`/);
   assert.match(fresh, /load the `meta-create-skill` skill and follow its front door/);
   assert.match(fresh, /runs setup as part of the build, so do NOT offer onboarding separately and do NOT say the offer line in \(2\)/);
+  assert.match(fresh, /\(1b\) If it asks for help getting started/);
+  assert.match(fresh, /call `find_skill` with the query "help me get started" and open the unlocked skill it names/);
+  assert.match(fresh, /On a yes, follow \(1b\)/);
   assert.match(fresh, /offer ONCE/);
   assert.match(fresh, /if the user says no, accept it gracefully and stay silent/);
   assert.match(fresh, /\(3\) If their first message is already about onboarding/);
