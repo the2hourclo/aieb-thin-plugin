@@ -158,6 +158,17 @@ test("the reminder never names a file, however the owner words the list", () => 
   assert.ok(!/\.md/.test(kept), "the marker holds no names either");
 });
 
+test("a root index, a %20 link and archives at any depth are respected", () => {
+  const w = workspace("respected");
+  w.put("INDEX.md", "| `proposal.md` | the current proposal |\n");
+  w.put("sales/DEPARTMENT.md", "[Quote](a%20b.md)\n");
+  const quiet = ["proposal.md", "sales/a b.md", "sales/archive/old.md", "sales/exports/r.csv"];
+  const asked = ["sales/archive-plan.md", "sales/a c.md"];
+  [...quiet, ...asked].forEach((f) => w.put(f));
+  for (const f of quiet) assert.equal(stop(w, [f]), null, f);
+  for (const f of asked) assert.equal(stop(w, [f])?.decision, "block", f);
+});
+
 test("client work needs its line in that client's record", () => {
   const w = workspace("client");
   const f = "operations/clients/acme/2026-12-22-banner/brief.md";

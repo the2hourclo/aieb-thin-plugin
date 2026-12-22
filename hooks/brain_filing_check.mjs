@@ -28,7 +28,7 @@ const HOUSEKEEPING = new Set(["index.md", "department.md", "client.md", "system.
 // Files that belong in the main folder. Anything else saved there is loose work.
 const ROOT_FILES = /^(readme|gemini|license|changelog|portable-[\w-]+)(\.\w+)?$|^(package(-lock)?|tsconfig|skills-lock)\.json$/i;
 // Homes with their own rules (one file per topic), or holding places.
-const NOT_FILED = /^(digital-assets|archive|exports|inbox|output|tmp|temp|node_modules|operations\/systems)(\/|$)/i;
+const NOT_FILED = /^(digital-assets|inbox|output|operations\/systems)(\/|$)|(^|\/)(archive|exports|tmp|temp|node_modules)\//i;
 const YEAR = /^\d{4}$/;
 const SCAN_LIMIT = 5000;
 const HEAD_BYTES = 64 * 1024;
@@ -123,7 +123,8 @@ function filed(root, map, rel) {
   const ends = [parts.length]; // how many parts of the path each accepted entry spans
   for (let i = parts.length - 1; i >= 0; i--) {
     const dir = parts.slice(0, i).join("/");
-    const texts = (dir ? INDEXES.map((n) => read(path.join(root, dir, n))).filter(Boolean) : [map]).map(slash);
+    const lists = INDEXES.map((n) => read(path.join(root, dir, n))).filter(Boolean);
+    const texts = (dir ? lists : [map, ...lists]).map((text) => slash(text).replace(/%20/g, " "));
     const entries = ends.flatMap((end) => {
       const list = [parts.slice(i, end).join("/"), parts.slice(0, end).join("/")];
       if (end < parts.length && parts.slice(i, end - 1).every((x) => YEAR.test(x))) list.push(parts[end - 1]);
