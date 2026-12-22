@@ -12,18 +12,6 @@
             "onFailure": "continue"
           }
         ]
-      },
-      {
-        "matcher": "Read|Edit|Write|MultiEdit|NotebookEdit|Grep|Glob|Bash|PowerShell",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/brain_private_guard.mjs\" 2>/dev/null; exit 0",
-            "commandWindows": "node -e \"const { pathToFileURL } = require('node:url'); import(pathToFileURL((process.env.PLUGIN_ROOT || process.env.CLAUDE_PLUGIN_ROOT) + '/hooks/brain_private_guard.mjs').href).catch(() => {})\"",
-            "timeout": 10,
-            "onFailure": "continue"
-          }
-        ]
       }
     ],
     "Stop": [

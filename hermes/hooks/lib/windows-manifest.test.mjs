@@ -15,7 +15,7 @@ assert.equal(manifest.hooks, "./hooks/hooks.json", "Codex manifest must explicit
 const handlers = Object.entries(hooks.hooks).flatMap(([event, groups]) =>
   groups.flatMap((group) => group.hooks.map((hook) => ({ event, ...hook })))
 );
-assert.equal(handlers.length, 9);
+assert.equal(handlers.length, 8);
 // The old Stop outcome nudge stays retired; two Stop hooks are allowed: the stop-once bet check
 // and the Business Brain filing check, which never asks about the same file twice.
 assert.deepEqual(
