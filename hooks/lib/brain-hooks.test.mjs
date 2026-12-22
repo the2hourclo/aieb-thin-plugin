@@ -134,11 +134,12 @@ test("a loose file in the main folder is asked about, the folder's own files are
 
 test("nothing listed under Don't open is ever named in the reminder", () => {
   const w = workspace("closed", MAP.replace(/- `private-payroll[\s\S]*$/, ["- `hr/`: old employee records, confidential.", "- `sales/legal` — see `marketing/`", "- `board/` and `bank/`",
-    "- `rates-2024.md`: old prices, use `sales/`", "- `private-*/`: private", "- `finance/**/pay-*.csv`: private", ""].join("\n")));
-  w.put("AGENTS.md", "# Print Haus\n- Never open `keys/` or `passwords.txt`.\n");
-  const closed = ["hr/jo.md", "HR/al.md", "sales/legal/case.md", "board/a.md", "bank/a.csv", "rates-2024.md", "sales/rates-2024.md", "private-x/a.md",
+    "- `rates-2024.md`: old prices, use `sales/`", "- `secret-*/`: private", "- vault/: confidential", "- \"deals/\": confidential", "- **legal/**: secret", "- notes.md: private", "- `finance/**/pay-*.csv`: private", ""].join("\n")));
+  w.put("AGENTS.md", "# Print Haus\n- Never open `keys/` or `passwords.txt`.\n- Never open taxes/ or loans/.\n");
+  const closed = ["hr/jo.md", "HR/al.md", "sales/legal/case.md", "board/a.md", "bank/a.csv", "rates-2024.md", "sales/rates-2024.md", "secret-x/a.md", "vault/a.md", "deals/a.md", "legal/a.md", "notes.md", "taxes/a.md", "loans/a.md",
+    "payroll/dec.csv", "private-hr/x.md", "operations/job-applicants/a.md", "sales/passwords.md", "hr-tips.md",
     "finance/2026/pay-jan.csv", "keys/a.txt", "operations/passwords.txt"];
-  const open = ["sales/quote.md", "marketing/plan.md", "hr-tips.md", "sales/legal-tips.md", "finance/pays.md"];
+  const open = ["sales/quote.md", "marketing/plan.md", "marketing/thread.md", "sales/legal-tips.md", "finance/pays.md"];
   [...closed, ...open].forEach((f) => w.put(f));
   assert.equal(stop(w, closed), null);
   assert.equal(stop(w, [], { shell: true, began: Date.now() - 60_000 }).reason.includes("jo.md"), false);

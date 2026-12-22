@@ -44,6 +44,10 @@ export function findBrain(start) {
 
 const codeSpans = (text) => [...text.matchAll(/`([^`\n]+)`/g)].map((m) => m[1]);
 
+// Paths in a line, with or without backticks: `hr/`, "hr/", **hr/**, notes.md.
+const paths = (text) => [...codeSpans(text), ...[...text.replace(/`[^`\n]*`/g, " ").matchAll(/[^\s"'“”‘’()[\]|,;:]+/g)]
+  .map((m) => m[0].replace(/^[*_]+(?=[^*_/])|[*_.]+$/g, "")).filter((w) => /[\\/]$|[\\/]\*\*?$|\.\w{2,5}$/.test(w))];
+
 // Everything under "Don't open / don't use", plus "Never open" lines in the root
 // instructions, as lower-case patterns relative to the root. The list mixes
 // private things with useless ones; either way, nobody should be asked about them.
@@ -57,12 +61,12 @@ export function closedPaths(brain) {
   for (const line of section(brain.map, DONT_OPEN)) {
     // Only what the line is about: "`rates.md`: old, use `sales/`" leaves sales/ alone.
     const row = line.trim().startsWith("|");
-    codeSpans(row ? line.trim().split("|")[1] : line.split(/:\s|\s[-–—]+\s|\s\(/)[0]).forEach(add);
+    paths(row ? line.trim().split("|")[1] : line.split(/:\s|\s[-–—]+\s|\s\(/)[0]).forEach(add);
   }
   for (const name of ["AGENTS.md", "CLAUDE.md"]) {
     for (const line of read(path.join(brain.root, name)).split(/\r?\n/)) {
       const m = line.match(/^\s*(?:[-*]\s*)?(?:\*\*)?never open\b(.*)$/i);
-      if (m) codeSpans(m[1].split(/\.\s/)[0]).forEach(add);
+      if (m) paths(m[1].split(/\.\s/)[0]).forEach(add);
     }
   }
   return [...found];
@@ -77,8 +81,12 @@ export function routes(brain) {
   }).join("\n");
 }
 
+// Names the Business Brain Skill treats as private even when no list has them.
+const NAMED_PRIVATE = /(^|[-_ ])(private|confidential|payroll|hr|passwords?|applicants?|patients?)([-_ .]|$)/i;
+
 // Is this file one of them, or inside one? A bare file name counts in any folder.
 export function isClosed(rel, closed) {
+  if (rel.split("/").some((part) => NAMED_PRIVATE.test(part))) return true;
   return closed.some((entry) => {
     const body = entry.replace(/[.+^${}()|[\]\\?]/g, "\\$&").replace(/\*+/g, (m) => (m.length > 1 ? ".*" : "[^/]*"));
     const anywhere = !entry.includes("/") && /\.\w+$/.test(entry);
