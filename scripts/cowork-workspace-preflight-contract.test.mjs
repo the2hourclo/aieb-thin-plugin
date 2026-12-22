@@ -47,7 +47,7 @@ assert.match(command, /before[^\n]*reading state or fetching onboarding/i);
 assert.match(command, /plan-aware access probe[\s\S]*standalone `ai-business-brain`/);
 assert.match(command, /standalone \*\*AI Business Brain\*\* buyers route directly to `ai-business-brain` \(never `onboard`\)/);
 
-const expectedVersion = "0.43.0";
+const expectedVersion = "0.44.0";
 for (const relative of ["plugin.json", ".claude-plugin/plugin.json", ".codex-plugin/plugin.json"]) {
   assert.equal(JSON.parse(read(relative)).version, expectedVersion, `${relative} version drifted`);
 }
