@@ -88,7 +88,7 @@ const NAMED_PRIVATE = /(^|[-_ ])(private|confidential|payroll|hr|passwords?|appl
 export function isClosed(rel, closed) {
   if (rel.split("/").some((part) => NAMED_PRIVATE.test(part))) return true;
   return closed.some((entry) => {
-    const body = entry.replace(/[.+^${}()|[\]\\?]/g, "\\$&").replace(/\*+/g, (m) => (m.length > 1 ? ".*" : "[^/]*"));
+    const body = entry.replace(/[.+^${}()|[\]\\?]/g, "\\$&").replace(/\*\*\/|\*+/g, (m) => (m === "**/" ? "(.*/)?" : m.length > 1 ? ".*" : "[^/]*"));
     const anywhere = !entry.includes("/") && /\.\w+$/.test(entry);
     return new RegExp(`^${anywhere ? "(.*/)?" : ""}${body}(/|$)`).test(rel.toLowerCase());
   });

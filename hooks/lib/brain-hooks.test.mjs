@@ -87,14 +87,13 @@ function stop(w, files, { shell = false, id = `c${++chat}`, kind = "create", beg
   return decide({ session_id: id, transcript_path: transcript, cwd: w.root, ...extra }, { dir: path.join(temp, "state") });
 }
 
-test("asks for a missing index line, once per file", () => {
+test("asks for a missing index line", () => {
   const w = workspace("filing");
   const video = "marketing/youtube/2026/2026-12-22-vinyl/script.md";
   w.put(video);
   const first = stop(w, [video], { id: "same" });
   assert.equal(first.decision, "block");
-  assert.ok(first.reason.includes(video));
-  assert.equal(stop(w, [video], { id: "same" }), null, "same file, same chat");
+  assert.equal(stop(w, [video], { id: "same" }), null, "same chat");
   assert.equal(stop(w, [video], { extra: { stop_hook_active: true } }), null);
   fs.appendFileSync(path.join(w.root, "marketing/youtube/INDEX.md"), "| `2026/2026-12-22-vinyl/` | vinyl | draft | |\n");
   assert.equal(stop(w, [video]), null, "the piece folder's line covers it");
@@ -126,26 +125,37 @@ test("an index line for another piece doesn't cover a file with the same name", 
 test("a loose file in the main folder is asked about, the folder's own files are not", () => {
   const w = workspace("loose");
   w.put("proposal.md");
-  assert.equal(stop(w, ["proposal.md"])?.reason.includes("- proposal.md"), true);
+  assert.equal(stop(w, ["proposal.md"])?.decision, "block");
   assert.equal(stop(w, ["BUSINESS-MAP.md", "AGENTS.md", "CLAUDE.md"]), null);
   w.put("BUSINESS-MAP.md", MAP.replace("## Save new work here", "| the current proposal | `proposal.md` |\n\n## Save new work here"));
   assert.equal(stop(w, ["proposal.md"]), null);
 });
 
-test("nothing listed under Don't open is ever named in the reminder", () => {
+test("files under Don't open, or with a private name, bring no reminder", () => {
   const w = workspace("closed", MAP.replace(/- `private-payroll[\s\S]*$/, ["- `hr/`: old employee records, confidential.", "- `sales/legal` — see `marketing/`", "- `board/` and `bank/`",
     "- `rates-2024.md`: old prices, use `sales/`", "- `secret-*/`: private", "- vault/: confidential", "- \"deals/\": confidential", "- **legal/**: secret", "- notes.md: private", "- `finance/**/pay-*.csv`: private", ""].join("\n")));
   w.put("AGENTS.md", "# Print Haus\n- Never open `keys/` or `passwords.txt`.\n- Never open taxes/ or loans/.\n");
   const closed = ["hr/jo.md", "HR/al.md", "sales/legal/case.md", "board/a.md", "bank/a.csv", "rates-2024.md", "sales/rates-2024.md", "secret-x/a.md", "vault/a.md", "deals/a.md", "legal/a.md", "notes.md", "taxes/a.md", "loans/a.md",
     "payroll/dec.csv", "private-hr/x.md", "operations/job-applicants/a.md", "sales/passwords.md", "hr-tips.md",
-    "finance/2026/pay-jan.csv", "keys/a.txt", "operations/passwords.txt"];
+    "finance/2026/pay-jan.csv", "finance/pay-dec.csv", "keys/a.txt", "operations/passwords.txt"];
   const open = ["sales/quote.md", "marketing/plan.md", "marketing/thread.md", "sales/legal-tips.md", "finance/pays.md"];
   [...closed, ...open].forEach((f) => w.put(f));
-  assert.equal(stop(w, closed), null);
-  assert.equal(stop(w, [], { shell: true, began: Date.now() - 60_000 }).reason.includes("jo.md"), false);
-  const { reason } = stop(w, [...closed, ...open]);
-  for (const f of open) assert.ok(reason.includes(`- ${f}`), f);
-  for (const f of closed) assert.ok(!reason.includes(`- ${f}`), f);
+  for (const f of closed) assert.equal(stop(w, [f]), null, f);
+  for (const f of open) assert.equal(stop(w, [f])?.decision, "block", f);
+});
+
+test("the reminder never names a file, however the owner words the list", () => {
+  const w = workspace("wording", MAP.replace(/- `private-payroll[\s\S]*$/, ["- sales/legal: confidential", '- "legal - restricted/": confidential', "- everything in deals is confidential", ""].join("\n")));
+  const files = ["sales/legal/case.md", "legal - restricted/case.md", "deals/acme.md", "sales/quote.md", "proposal.md"];
+  files.forEach((f) => w.put(f));
+  const said = [...files.map((f) => stop(w, [f])), stop(w, files), stop(w, [], { shell: true, began: Date.now() - 60_000 })].filter(Boolean);
+  assert.ok(said.length >= 4);
+  for (const { reason } of said) {
+    assert.equal(reason, said[0].reason, "the same words every time");
+    for (const f of files) assert.ok(!reason.includes(f) && !reason.includes(path.basename(f)), f);
+  }
+  const kept = fs.readdirSync(path.join(temp, "state")).map((n) => fs.readFileSync(path.join(temp, "state", n), "utf8")).join("");
+  assert.ok(!/\.md/.test(kept), "the marker holds no names either");
 });
 
 test("client work needs its line in that client's record", () => {
@@ -173,7 +183,7 @@ test("finds a document a script made, not files from before the chat", () => {
   const w = workspace("shell");
   w.put("sales/quote.docx");
   assert.equal(stop(w, [], { shell: true }), null, "made before the chat began");
-  assert.equal(stop(w, [], { shell: true, began: Date.now() - 60_000 })?.reason.includes("sales/quote.docx"), true);
+  assert.equal(stop(w, [], { shell: true, began: Date.now() - 60_000 })?.decision, "block");
 });
 
 test("nudges at most once in one chat", () => {

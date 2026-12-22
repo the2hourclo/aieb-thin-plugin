@@ -30,7 +30,6 @@ const ROOT_FILES = /^(readme|gemini|license|changelog|portable-[\w-]+)(\.\w+)?$|
 // Homes with their own rules (one file per topic), or holding places.
 const NOT_FILED = /^(digital-assets|archive|exports|inbox|output|tmp|temp|node_modules|operations\/systems)(\/|$)/i;
 const YEAR = /^\d{4}$/;
-const MAX_STOPS = 1;
 const SCAN_LIMIT = 5000;
 const HEAD_BYTES = 64 * 1024;
 const TAIL_BYTES = 2 * 1024 * 1024;
@@ -147,10 +146,9 @@ export function decide(event, { dir = stateDir() } = {}) {
   const brain = findBrain(cwd);
   if (!brain?.files) return null;
 
+  // One nudge per chat, so the marker only has to exist. It holds no file names.
   const marker = path.join(dir, `${id}.json`);
-  let past = { stops: 0, asked: [] };
-  try { past = JSON.parse(fs.readFileSync(marker, "utf8")); } catch {}
-  if (past.stops >= MAX_STOPS) return null;
+  if (fs.existsSync(marker)) return null;
 
   const closed = closedPaths(brain);
   const { created, since, shell } = scan(readTranscript(transcript));
@@ -158,21 +156,19 @@ export function decide(event, { dir = stateDir() } = {}) {
   if (shell && Number.isFinite(since)) bornSince(brain.root, since, closed).forEach((r) => candidates.add(r));
 
   const map = routes(brain);
-  const missing = [...candidates].filter((r) =>
-    !past.asked.includes(r) && fs.existsSync(path.join(brain.root, r)) && !filed(brain.root, map, r));
-  if (!missing.length) return null;
+  if (![...candidates].some((r) => fs.existsSync(path.join(brain.root, r)) && !filed(brain.root, map, r))) return null;
 
   fs.mkdirSync(dir, { recursive: true });
-  fs.writeFileSync(marker, JSON.stringify({ stops: past.stops + 1, asked: [...past.asked, ...missing] }), "utf8");
-  const shown = missing.slice(0, 8).map((r) => `- ${r}`).join("\n");
-  const more = missing.length > 8 ? `\n- and ${missing.length - 8} more` : "";
+  fs.writeFileSync(marker, "{}", "utf8");
+  // No file is named here. The chat knows what it made, and a name could give away
+  // something private when the owner's "Don't open" list is worded in a way we misread.
   return {
     decision: "block",
     reason:
-      `New files in this Business Brain have no index line yet, so the next chat won't find them:\n${shown}${more}\n` +
-      "If they are worth finding again, put each where \"Save new work here\" in BUSINESS-MAP.md says and add one line " +
+      "This chat added something to the Business Brain that no index lists yet, so the next chat won't find it. " +
+      "Think back to the files you made here. If they are worth finding again, put each where \"Save new work here\" in BUSINESS-MAP.md says and add one line " +
       "(what it answers, and its status) to the nearest INDEX.md, DEPARTMENT.md or CLIENT.md. One line can cover a whole piece folder. " +
-      "If this chat didn't make a file, or it is temporary, leave it. If the chat also settled something the owner would hate to redo and it exists only here, " +
+      "Leave out anything private or temporary, and don't search the folder for files this chat didn't make. If the chat also settled something the owner would hate to redo and it exists only here, " +
       "save it the same way. Use your judgment, then finish in one short line. This is asked once per chat."
   };
 }
