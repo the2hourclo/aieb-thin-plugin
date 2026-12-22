@@ -158,6 +158,17 @@ test("a command that names a private folder in any form is open", () => {
     `sqlite3 ${ws.root}/private-payroll/a.db`, "somethingnew --input=private-payroll/staff.csv"]) assert.equal(bash(c), "open", c);
 });
 
+test("PowerShell: .NET calls and recursive copies", () => {
+  const ps = (command) => at("PowerShell", { command });
+  assert.equal(ps("[IO.File]::ReadAllText('private-payroll\\staff.csv')"), "open");
+  assert.equal(ps("[IO.File]::ReadAllText('private-payroll/staff.csv')"), "open");
+  for (const c of ["Copy-Item -Recurse . C:\\x", "Copy-Item -Path . -Destination C:\\x -Recurse", "copy . ..\\bk -Recurse"]) assert.equal(ps(c), "sweep", c);
+  assert.equal(ps("Copy-Item -Recurse private-payroll C:\\x"), "open");
+  for (const c of ["Copy-Item a.md marketing", "Copy-Item -Recurse marketing\\youtube .", "Copy-Item -Path marketing -Destination . -Recurse"]) assert.equal(ps(c), null, c);
+  assert.equal(bash("cp -r marketing/youtube ."), null);
+  assert.equal(bash("cp -r . ../bk"), "sweep");
+});
+
 test("the name as plain words, an exclusion or another folder stays quiet", () => {
   for (const c of ["git commit -m 'keep private-payroll/ closed'", "git commit -am \"close private-payroll/\"", "gh pr create --title x --body 'private-payroll/ is closed'",
     "git commit -m \"$(cat <<'EOF'\nprivate-payroll/ stays closed\nEOF\n)\"", "rg private-payroll/ marketing", "grep -rn 'private-payroll' marketing",

@@ -24,7 +24,7 @@
  *   after "cd $VAR", HEAD:path, and paths inside python -c, node -e or bash -c
  * - searches started from a folder above the Brain
  * - sweeps by rg, grep -r, git grep, ag, ack, fd, find, tree, ls -R, du, tar, zip,
- *   cp -r, rsync and Get-ChildItem -Recurse
+ *   cp -r, rsync, and Get-ChildItem or Copy-Item with -Recurse
  * Let through on purpose:
  * - the name as plain words: a search pattern, echo text, a commit message,
  *   a comment, heredoc text
@@ -150,7 +150,8 @@ const TAKES = {
   zip: { short: "", long: "" }
 };
 const FIND_VALUES = /^-(i?name|i?path|i?wholename|i?regex|i?lname|type|xtype|(max|min)depth|[acm](time|min)|a?newer|cnewer|newer\w\w|size|user|group|uid|gid|perm|printf|fprintf|fprint|fls|fstype|links|inum|samefile|regextype)$/;
-const PS_NAMES = /^(get-childitem|gci|dir|ls|select-string|sls)$/;
+const PS_NAMES = /^(get-childitem|gci|dir|ls|select-string|sls|copy-item|cpi|copy)$/;
+const COPIES = /^(cp|rsync|copy-item|cpi|copy)$/;
 const PS_VALUES = /^-(filter|include|exclude|depth|attributes|erroraction|ea|pattern|context|encoding|culture)$/i;
 const PATTERN_FIRST = /^((git )?grep|[efz]grep|rg|ag|ack|fd|select-string|sls)$/;
 
@@ -189,6 +190,7 @@ function parse(name, args) {
     else if (opt === "exclude") left.push({ value, only: /grep$/.test(name) || PS_NAMES.test(name) ? "file" : undefined });
     else if (opt === "ignore" || (opt === "I" && /^(tree|ls)$/.test(name)) || (opt === "E" && name === "fd")) value.split("|").forEach((v) => left.push({ value: v }));
   };
+  const named = []; // PowerShell -Path values, always before the destination
   const loose = []; // words that belong to no option: the pattern first, then places
   let ended = false;
   for (let i = 0; i < args.length; i++) {
@@ -204,7 +206,7 @@ function parse(name, args) {
       continue;
     }
     if (arg === "--") { ended = true; continue; }
-    if (PS_NAMES.test(name) && /^-(literal)?path$/i.test(arg)) { places.push(...(args[++i] || "").split(",")); continue; }
+    if (PS_NAMES.test(name) && /^-(literal)?path$/i.test(arg)) { named.push(...(args[++i] || "").split(",")); continue; }
     if (PS_NAMES.test(name) && PS_VALUES.test(arg)) { const value = args[++i] || ""; use(arg.slice(1).toLowerCase(), value, i); continue; }
     const long = arg.match(/^--([\w-]+)(?:=([\s\S]*))?$/);
     if (long) {
@@ -226,7 +228,7 @@ function parse(name, args) {
     }
   }
   if (pattern && loose.length) quiet.add(loose.shift());
-  places.push(...loose.map((i) => args[i]));
+  places.push(...named, ...loose.map((i) => args[i]));
   return { places, values, globs, left, quiet };
 }
 
@@ -257,7 +259,7 @@ function recursive(name, args) {
   if (name === "git grep") return true;
   if (/^[efz]?grep$/.test(name)) return args.some((a) => /^-[a-z]*r[a-z]*$/i.test(a) || /^--(dereference-)?recursive$/.test(a));
   if (name === "ls") return args.some((a) => /^-[a-zA-Z]*R/.test(a) || a === "--recursive");
-  if (/^(get-childitem|gci|dir|ls)$/.test(name)) return args.some((a) => /^-r(ecurse)?$/i.test(a) || /^\/s$/i.test(a));
+  if (/^(get-childitem|gci|dir|ls|copy-item|cpi|copy)$/.test(name)) return args.some((a) => /^-r(ecurse)?$/i.test(a) || /^\/s$/i.test(a));
   if (/^(cp|rsync|zip|tar|du)$/.test(name)) return !/^(cp|rsync)$/.test(name) || args.some((a) => /^-[a-z]*[ra]/i.test(a));
   return false;
 }
@@ -365,7 +367,7 @@ function checkShell(command, cwd, brain, priv, depth = 0) {
     const labels = RUNNERS.test(name) || (name === "git" && REFS.test(sub));
     args = args.filter((arg, i) => !plain.has(i) && !(labels && !/[\\/]/.test(arg)));
     const { places, values, globs, left, quiet } = parse(name, args);
-    if (tokens[0].includes("/") && named(tokens[0])) return named(tokens[0]);
+    if (slash(tokens[0]).includes("/") && named(tokens[0])) return named(tokens[0]);
     for (let i = 0; i < args.length; i++) {
       if (quiet.has(i)) continue;
       const hit = named(args[i], at);
@@ -395,7 +397,9 @@ function checkShell(command, cwd, brain, priv, depth = 0) {
     const piped = name !== "git grep" && PATTERN_FIRST.test(name) && new RegExp(`\\|\\s*${name}\\b`).test(text);
     const spots = places.map(locate).filter((r) => r !== null);
     // git grep also takes branch names, which are not folders
-    const roots = name === "git grep" ? places.filter((x) => fs.existsSync(resolveFrom(at, x))) : places;
+    const roots = name === "git grep" ? places.filter((x) => fs.existsSync(resolveFrom(at, x)))
+      // a copy only reads its sources, so "cp -r marketing/a ." is fine
+      : COPIES.test(name) && places.length > 1 ? places.slice(0, -1) : places;
     for (const p of priv) {
       const hit = (rel) => within(rel, p) || (/[*?[{]/.test(rel) && reach(rel, p));
       if (spots.some(hit) || values.map(locate).some((r) => r && hit(r))) return { kind: "open", path: p };
