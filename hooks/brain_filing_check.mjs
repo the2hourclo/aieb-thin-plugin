@@ -25,6 +25,8 @@ import { findBrain, privatePaths, read, readEvent, relativeTo, slash } from "./l
 
 const INDEXES = ["INDEX.md", "DEPARTMENT.md", "CLIENT.md"];
 const HOUSEKEEPING = new Set(["index.md", "department.md", "client.md", "system.md", "agents.md", "claude.md", "business-map.md"]);
+// Files that belong in the main folder. Anything else saved there is loose work.
+const ROOT_FILES = /^(readme|gemini|license|changelog|portable-[\w-]+)(\.\w+)?$|^(package(-lock)?|tsconfig|skills-lock)\.json$/i;
 // Homes with their own rules (one file per topic), or holding places.
 const NOT_FILED = /^(digital-assets|archive|exports|inbox|output|tmp|temp|node_modules|operations\/systems)(\/|$)/i;
 const YEAR = /^\d{4}$/;
@@ -79,7 +81,7 @@ function scan(text) {
 
 function skip(rel, priv) {
   const low = rel.toLowerCase();
-  return !rel.includes("/") // root files are the Brain's own
+  return (!rel.includes("/") && ROOT_FILES.test(rel))
     || rel.split("/").some((part) => part.startsWith(".") || part.startsWith("~$"))
     || NOT_FILED.test(rel)
     || HOUSEKEEPING.has(path.posix.basename(low))

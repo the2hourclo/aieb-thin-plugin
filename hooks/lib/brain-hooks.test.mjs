@@ -276,6 +276,15 @@ test("an index line for another piece doesn't cover a file with the same name", 
   }
 });
 
+test("a loose file in the main folder is asked about, the folder's own files are not", () => {
+  const w = workspace("loose");
+  w.put("proposal.md");
+  assert.equal(stop(w, ["proposal.md"])?.reason.includes("- proposal.md"), true);
+  assert.equal(stop(w, ["BUSINESS-MAP.md", "AGENTS.md", "CLAUDE.md"]), null);
+  fs.appendFileSync(path.join(w.root, "BUSINESS-MAP.md"), "\n| the current proposal | `proposal.md` |\n");
+  assert.equal(stop(w, ["proposal.md"]), null);
+});
+
 test("client work needs its line in that client's record", () => {
   const w = workspace("client");
   const f = "operations/clients/acme/2026-12-22-banner/brief.md";
@@ -287,7 +296,7 @@ test("client work needs its line in that client's record", () => {
 
 test("silent for edits, housekeeping, private files, listed files and other folders", () => {
   const w = workspace("quiet");
-  const files = ["marketing/ideas.md", "digital-assets/voice-dna.md", "sales/DEPARTMENT.md", "archive/x.md", "private-payroll/new.md", "notes.md", ".claude/x/y.md"];
+  const files = ["marketing/ideas.md", "digital-assets/voice-dna.md", "sales/DEPARTMENT.md", "archive/x.md", "private-payroll/new.md", "README.md", "PORTABLE-BUSINESS-BRAIN.md", "package.json", ".claude/x/y.md"];
   files.forEach((f) => w.put(f));
   assert.equal(stop(w, files), null);
   w.put("sales/quote.md");
