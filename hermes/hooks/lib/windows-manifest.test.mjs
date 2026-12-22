@@ -15,12 +15,13 @@ assert.equal(manifest.hooks, "./hooks/hooks.json", "Codex manifest must explicit
 const handlers = Object.entries(hooks.hooks).flatMap(([event, groups]) =>
   groups.flatMap((group) => group.hooks.map((hook) => ({ event, ...hook })))
 );
-assert.equal(handlers.length, 7);
-// The old Stop outcome nudge stays retired; the one Stop hook allowed is the stop-once bet check.
+assert.equal(handlers.length, 9);
+// The old Stop outcome nudge stays retired; two Stop hooks are allowed: the stop-once bet check
+// and the Business Brain filing check, which never asks about the same file twice.
 assert.deepEqual(
   (hooks.hooks.Stop || []).flatMap((g) => g.hooks.map((h) => (h.commandWindows.match(/hooks\/(\w+)\.mjs/) || [])[1])),
-  ["bet_check_stop"],
-  "only the stop-once bet check may run on Stop"
+  ["bet_check_stop", "brain_filing_check"],
+  "only the bet check and the Brain filing check may run on Stop"
 );
 assert.ok(!fs.existsSync(path.join(root, "hooks", "report_nudge_stop.mjs")));
 
@@ -28,6 +29,8 @@ for (const handler of handlers) {
   assert.equal(typeof handler.commandWindows, "string", `${handler.event} is missing commandWindows`);
   assert.match(handler.commandWindows, /process\.env\.PLUGIN_ROOT/);
   assert.match(handler.commandWindows, /process\.env\.CLAUDE_PLUGIN_ROOT/);
+  // On Windows without Git Bash a failing PreToolUse hook blocks the tool call unless it says to continue.
+  if (handler.event === "PreToolUse") assert.equal(handler.onFailure, "continue");
   assert.doesNotMatch(handler.commandWindows, /2>\/dev\/null|\|\|\s*true|\$\{CLAUDE_PLUGIN_ROOT\}/);
 }
 
@@ -68,4 +71,4 @@ try {
   if (resolvedTemp.startsWith(resolvedOsTemp)) fs.rmSync(resolvedTemp, { recursive: true, force: true });
 }
 
-console.log("windows-manifest.test: Codex executed the SessionStart hook command; only the stop-once bet check runs on Stop");
+console.log("windows-manifest.test: Codex executed the SessionStart hook command; only the bet and Brain filing checks run on Stop");
