@@ -96,6 +96,57 @@ test("leaves normal work alone", () => {
   }
 });
 
+test("an option's value is not the folder being searched", () => {
+  for (const c of ["rg --glob '*.md' salary", "rg -g '*.md' salary", "rg --glob='*.md' salary", "rg -tmd salary", "rg -t md salary", "rg -A 3 salary",
+    "rg -e salary", "rg --files-with-matches salary", "rg --files", "grep -rn -A 3 salary", "grep -rne salary", "grep -r --include='*.md' salary",
+    "grep -r --include '*.md' salary", "grep -r -m 5 salary .", "find -name '*.csv'", "find . -name '*.csv' -maxdepth 3", "fd salary", "fd -e csv",
+    "tree -L 3", "rg salary ..", "rg -- salary"]) assert.equal(bash(c), "sweep", c);
+  assert.equal(at("PowerShell", { command: "Get-ChildItem -Recurse -Filter *.csv" }), "sweep");
+  assert.equal(at("PowerShell", { command: "Select-String -Path private-payroll\\staff.csv -Pattern salary" }), "open");
+  for (const c of ["rg --glob 'private-payroll/**' salary", "rg -A 3 salary private-payroll", "grep -rf passwords.txt marketing", "grep private-payroll/staff.csv -e salary",
+    "cat {private-payroll,marketing}/staff.csv"]) assert.equal(bash(c), "open", c);
+  for (const c of ["rg --glob '*.md' salary marketing", "rg -g 'marketing/**' vinyl", "grep -rn -A 3 vinyl marketing", "rg -e vinyl marketing",
+    "find marketing -name '*.md'", "fd vinyl marketing", "rg vinyl /usr/share/none"]) assert.equal(bash(c), null, c);
+});
+
+test("only leaving out the whole private folder counts", () => {
+  const rest = "--glob '!operations/hr files' --glob '!passwords.txt'";
+  for (const g of ["private-payroll/*.pdf", "private-payroll/2024", "private-payroll-old", "*.pdf"]) {
+    assert.equal(bash(`rg salary . --glob '!${g}' ${rest}`), "sweep", g);
+  }
+  for (const g of ["private-payroll", "private-payroll/", "private-payroll/**", "**/private-payroll/**", "private-*"]) {
+    assert.equal(bash(`rg salary . --glob '!${g}' ${rest}`), null, g);
+  }
+  assert.equal(bash("find . -not -name private-payroll"), "sweep", "-not -name still walks inside");
+  const tail = "-not -path './operations/hr files/*' -not -name passwords.txt";
+  assert.equal(bash(`find . -not -path './private-payroll/*.pdf' ${tail}`), "sweep");
+  assert.equal(bash(`find . -not -path './private-payroll/*' ${tail}`), null);
+
+  const one = workspace("one-private", MAP.replace(/- `operations.*\n/, ""));
+  one.put("AGENTS.md", "# Print Haus\n");
+  const grep = (glob) => at("Grep", { pattern: "salary", glob }, one.root);
+  assert.equal(grep("!private-payroll/*.pdf"), "sweep");
+  assert.equal(grep("!private-payroll/**"), null);
+});
+
+test("a glob that can match into a private folder is caught", () => {
+  for (const pattern of ["private-*/staff.md", "**/private-*/staff.md", "{private-payroll,sales}/x.md", "[p]rivate-payroll/staff.md", "operations/hr*/a.md"]) {
+    assert.equal(at("Glob", { pattern }), "open", pattern);
+  }
+  for (const pattern of ["**/INDEX.md", "*/DEPARTMENT.md", "marketing/*/INDEX.md", "marketing/{a,b}/*"]) assert.equal(at("Glob", { pattern }), null, pattern);
+});
+
+test("a folder under Don't open is private unless its line says it is only useless", () => {
+  const map = MAP.replace(/- `private-payroll[\s\S]*$/, ["- `payroll/`: employee compensation", "- `contracts/` — staff terms, see `sales/`", "- `bank`", "- `rates-2024.md`: old prices",
+    "- `receipts/`: scanned receipts, nothing to read", "- `old-site/`: replaced by the new one", "- `old-staff/`: people who left", "- `hr/`: old records, private", ""].join("\n"));
+  const w = workspace("listed", map);
+  w.put("AGENTS.md", "# Print Haus\n");
+  w.put("bank/a.csv");
+  const read = (file_path) => at("Read", { file_path }, w.root);
+  for (const f of ["payroll/staff.csv", "contracts/a.md", "bank/a.csv", "old-staff/a.md", "hr/a.md"]) assert.equal(read(f), "open", f);
+  for (const f of ["rates-2024.md", "receipts/a.pdf", "old-site/a.html", "sales/a.md"]) assert.equal(read(f), null, f);
+});
+
 test("does nothing outside a Business Brain or with nothing private", () => {
   const other = workspace("other", "# My map\nNever open `private-payroll/`.\n");
   assert.equal(at("Read", { file_path: "private-payroll/staff.csv" }, other.root), null);
@@ -157,6 +208,21 @@ test("a year folder or a department naming the home is not enough", () => {
   const f = "marketing/youtube/2026/2026-12-22-new/script.md";
   w.put(f);
   assert.equal(stop(w, [f])?.decision, "block");
+});
+
+test("an index line for another piece doesn't cover a file with the same name", () => {
+  const w = workspace("same-name");
+  const index = path.join(w.root, "marketing/youtube/INDEX.md");
+  const f = "marketing/youtube/2026/new/script.md";
+  w.put(f);
+  for (const line of ["2026/old/script.md", "script.md", "../2026/new/script.md", "2025/new/"]) {
+    fs.writeFileSync(index, `| \`${line}\` | a video |\n`);
+    assert.equal(stop(w, [f])?.decision, "block", line);
+  }
+  for (const line of ["2026/new/script.md", "./2026/new/script.md", "2026/new/", "new/", "marketing/youtube/2026/new/", "2026\\new\\script.md"]) {
+    fs.writeFileSync(index, `| \`${line}\` | a video |\n`);
+    assert.equal(stop(w, [f]), null, line);
+  }
 });
 
 test("client work needs its line in that client's record", () => {

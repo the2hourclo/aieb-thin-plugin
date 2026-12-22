@@ -44,17 +44,28 @@ export function findBrain(start) {
 
 const codeSpans = (text) => [...text.matchAll(/`([^`\n]+)`/g)].map((m) => m[1]);
 
+const CLOSED = /\b(private|never open|off[- ]limits|do(?:n['’]t| not) open)\b/i;
+const USELESS = /\b(old|older|outdated|replaced|superseded|retired|archived?|duplicates?|empty|nothing (?:useful )?to read)\b/i;
+
 // Folders and files the owner closed, as lower-case paths relative to the root.
-// "old prices" lines in the same list are not private, so a line must say so.
+// The list also holds things that are only useless ("old prices"). A listed
+// folder is closed unless its line gives such a reason; a file must say private.
 export function privatePaths(brain) {
   const found = new Set();
   const add = (raw) => {
     const rel = slash(raw).trim().replace(/^\.\//, "").replace(/\/(\*\*?)?$/, "").toLowerCase();
     if (rel && !rel.startsWith("/") && !rel.includes("..") && !/[*?<>]/.test(rel)) found.add(rel);
   };
+  const isFolder = (raw) => {
+    if (/[\\/](\*\*?)?$/.test(raw.trim())) return true;
+    try { return fs.statSync(path.join(brain.root, slash(raw).trim())).isDirectory(); } catch { return false; }
+  };
   for (const line of section(brain.map, DONT_OPEN)) {
-    if (!/\b(private|never open|off[- ]limits|do(?:n['’]t| not) open)\b/i.test(line)) continue;
-    codeSpans(line.split(/:\s/)[0]).forEach(add);
+    const row = line.trim().startsWith("|");
+    const head = row ? line.trim().split("|")[1] : line.split(/:\s|\s[-–—]+\s|\s\(/)[0];
+    const why = line.replace(/`[^`]*`/g, " ");
+    const closed = CLOSED.test(why);
+    codeSpans(head).filter((x) => closed || (isFolder(x) && !USELESS.test(why))).forEach(add);
   }
   for (const name of ["AGENTS.md", "CLAUDE.md"]) {
     for (const line of read(path.join(brain.root, name)).split(/\r?\n/)) {

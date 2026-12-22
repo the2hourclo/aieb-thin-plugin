@@ -109,21 +109,29 @@ function bornSince(root, since, priv) {
 
 // Named by the file, or by a folder that has no index of its own. A year folder
 // never counts: "2026/" says nothing about which piece is inside. Neither does a
-// longer path that only passes through a folder.
+// longer path that only passes through a folder. An entry written as a path must
+// be this file's path (from the index or from the root), so "2026/old/script.md"
+// doesn't cover "2026/new/script.md". A bare file name covers only a file beside
+// the index; a bare folder name also covers one inside a year folder.
 function filed(root, map, rel) {
   const parts = rel.split("/");
-  const has = (text, name) => {
-    const esc = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    return new RegExp(`(^|[^\\w-])${esc}(?!/?[\\w-])`, "im").test(text);
+  const has = (text, entry) => {
+    const esc = entry.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    return new RegExp(`(^|[^\\w./-])(\\./)?${esc}(?!/?[\\w-])`, "im").test(text);
   };
-  const names = [parts[parts.length - 1]];
+  const ends = [parts.length]; // how many parts of the path each accepted entry spans
   for (let i = parts.length - 1; i >= 0; i--) {
     const dir = parts.slice(0, i).join("/");
-    const texts = dir ? INDEXES.map((n) => read(path.join(root, dir, n))).filter(Boolean) : [map];
-    if (texts.some((t) => names.some((n) => has(t, n)))) return true;
+    const texts = (dir ? INDEXES.map((n) => read(path.join(root, dir, n))).filter(Boolean) : [map]).map(slash);
+    const entries = ends.flatMap((end) => {
+      const list = [parts.slice(i, end).join("/"), parts.slice(0, end).join("/")];
+      if (end < parts.length && parts.slice(i, end - 1).every((x) => YEAR.test(x))) list.push(parts[end - 1]);
+      return list;
+    });
+    if (texts.some((t) => entries.some((e) => has(t, e)))) return true;
     if (!dir) return false;
-    if (texts.length) names.splice(1); // this folder keeps its own list, so its name alone is not enough
-    else if (!YEAR.test(parts[i - 1])) names.push(parts[i - 1]);
+    if (texts.length) ends.splice(1); // this folder keeps its own list, so its name alone is not enough
+    else if (!YEAR.test(parts[i - 1])) ends.push(i);
   }
   return false;
 }
