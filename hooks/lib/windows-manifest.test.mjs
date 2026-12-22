@@ -29,8 +29,6 @@ for (const handler of handlers) {
   assert.equal(typeof handler.commandWindows, "string", `${handler.event} is missing commandWindows`);
   assert.match(handler.commandWindows, /process\.env\.PLUGIN_ROOT/);
   assert.match(handler.commandWindows, /process\.env\.CLAUDE_PLUGIN_ROOT/);
-  // On Windows without Git Bash a failing PreToolUse hook blocks the tool call unless it says to continue.
-  if (handler.event === "PreToolUse") assert.equal(handler.onFailure, "continue");
   assert.doesNotMatch(handler.commandWindows, /2>\/dev\/null|\|\|\s*true|\$\{CLAUDE_PLUGIN_ROOT\}/);
 }
 

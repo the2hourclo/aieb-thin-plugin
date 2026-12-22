@@ -10,7 +10,7 @@ import { fileURLToPath } from "node:url";
 process.env.AIEB_BRAIN_NO_MAIN = "1";
 const here = path.dirname(fileURLToPath(import.meta.url));
 const { decide } = await import("../brain_filing_check.mjs");
-const { findBrain, privatePaths } = await import("./brain.mjs");
+const { findBrain } = await import("./brain.mjs");
 const temp = fs.mkdtempSync(path.join(os.tmpdir(), "aieb-brain-"));
 after(() => fs.rmSync(temp, { recursive: true, force: true }));
 
@@ -50,15 +50,6 @@ function workspace(name, map = MAP) {
   put("operations/clients/acme/CLIENT.md", "# Acme\n");
   return { root, put };
 }
-
-test("a folder under Don't open is private unless its line says it is only useless", () => {
-  const map = MAP.replace(/- `private-payroll[\s\S]*$/, ["- `payroll/`: employee compensation", "- `contracts/` — staff terms, see `sales/`", "- `bank`", "- `rates-2024.md`: old prices",
-    "- `receipts/`: scanned receipts, nothing to read", "- `old-site/`: replaced by the new one", "- `old-staff/`: people who left", "- `hr/`: old records, private", ""].join("\n"));
-  const w = workspace("listed", map);
-  w.put("AGENTS.md", "# Print Haus\n");
-  w.put("bank/a.csv");
-  assert.deepEqual(privatePaths(findBrain(w.root)).sort(), ["bank", "contracts", "hr", "old-staff", "payroll"]);
-});
 
 test("a chat started in a subfolder still finds the Brain, other folders have none", () => {
   const w = workspace("nested");
@@ -137,8 +128,23 @@ test("a loose file in the main folder is asked about, the folder's own files are
   w.put("proposal.md");
   assert.equal(stop(w, ["proposal.md"])?.reason.includes("- proposal.md"), true);
   assert.equal(stop(w, ["BUSINESS-MAP.md", "AGENTS.md", "CLAUDE.md"]), null);
-  fs.appendFileSync(path.join(w.root, "BUSINESS-MAP.md"), "\n| the current proposal | `proposal.md` |\n");
+  w.put("BUSINESS-MAP.md", MAP.replace("## Save new work here", "| the current proposal | `proposal.md` |\n\n## Save new work here"));
   assert.equal(stop(w, ["proposal.md"]), null);
+});
+
+test("nothing listed under Don't open is ever named in the reminder", () => {
+  const w = workspace("closed", MAP.replace(/- `private-payroll[\s\S]*$/, ["- `hr/`: old employee records, confidential.", "- `sales/legal` — see `marketing/`", "- `board/` and `bank/`",
+    "- `rates-2024.md`: old prices, use `sales/`", "- `private-*/`: private", "- `finance/**/pay-*.csv`: private", ""].join("\n")));
+  w.put("AGENTS.md", "# Print Haus\n- Never open `keys/` or `passwords.txt`.\n");
+  const closed = ["hr/jo.md", "HR/al.md", "sales/legal/case.md", "board/a.md", "bank/a.csv", "rates-2024.md", "sales/rates-2024.md", "private-x/a.md",
+    "finance/2026/pay-jan.csv", "keys/a.txt", "operations/passwords.txt"];
+  const open = ["sales/quote.md", "marketing/plan.md", "hr-tips.md", "sales/legal-tips.md", "finance/pays.md"];
+  [...closed, ...open].forEach((f) => w.put(f));
+  assert.equal(stop(w, closed), null);
+  assert.equal(stop(w, [], { shell: true, began: Date.now() - 60_000 }).reason.includes("jo.md"), false);
+  const { reason } = stop(w, [...closed, ...open]);
+  for (const f of open) assert.ok(reason.includes(`- ${f}`), f);
+  for (const f of closed) assert.ok(!reason.includes(`- ${f}`), f);
 });
 
 test("client work needs its line in that client's record", () => {

@@ -44,28 +44,20 @@ export function findBrain(start) {
 
 const codeSpans = (text) => [...text.matchAll(/`([^`\n]+)`/g)].map((m) => m[1]);
 
-const CLOSED = /\b(private|never open|off[- ]limits|do(?:n['’]t| not) open)\b/i;
-const USELESS = /\b(old|older|outdated|replaced|superseded|retired|archived?|duplicates?|empty|nothing (?:useful )?to read)\b/i;
-
-// Folders and files the owner closed, as lower-case paths relative to the root.
-// The list also holds things that are only useless ("old prices"). A listed
-// folder is closed unless its line gives such a reason; a file must say private.
-export function privatePaths(brain) {
+// Everything under "Don't open / don't use", plus "Never open" lines in the root
+// instructions, as lower-case patterns relative to the root. The list mixes
+// private things with useless ones; either way, nobody should be asked about them.
+export function closedPaths(brain) {
   const found = new Set();
   const add = (raw) => {
-    const rel = slash(raw).trim().replace(/^\.\//, "").replace(/\/(\*\*?)?$/, "").toLowerCase();
-    if (rel && !rel.startsWith("/") && !rel.includes("..") && !/[*?<>]/.test(rel)) found.add(rel);
-  };
-  const isFolder = (raw) => {
-    if (/[\\/](\*\*?)?$/.test(raw.trim())) return true;
-    try { return fs.statSync(path.join(brain.root, slash(raw).trim())).isDirectory(); } catch { return false; }
+    const inside = path.isAbsolute(raw.trim()) ? relativeTo(brain.root, raw.trim()) || "" : raw;
+    const rel = slash(inside).trim().replace(/^\.\//, "").replace(/\/(\*\*?)?$/, "").toLowerCase();
+    if (/[^*/.]/.test(rel) && !rel.includes("..")) found.add(rel);
   };
   for (const line of section(brain.map, DONT_OPEN)) {
+    // Only what the line is about: "`rates.md`: old, use `sales/`" leaves sales/ alone.
     const row = line.trim().startsWith("|");
-    const head = row ? line.trim().split("|")[1] : line.split(/:\s|\s[-–—]+\s|\s\(/)[0];
-    const why = line.replace(/`[^`]*`/g, " ");
-    const closed = CLOSED.test(why);
-    codeSpans(head).filter((x) => closed || (isFolder(x) && !USELESS.test(why))).forEach(add);
+    codeSpans(row ? line.trim().split("|")[1] : line.split(/:\s|\s[-–—]+\s|\s\(/)[0]).forEach(add);
   }
   for (const name of ["AGENTS.md", "CLAUDE.md"]) {
     for (const line of read(path.join(brain.root, name)).split(/\r?\n/)) {
@@ -74,6 +66,24 @@ export function privatePaths(brain) {
     }
   }
   return [...found];
+}
+
+// The map without that list: a folder mentioned there isn't thereby indexed.
+export function routes(brain) {
+  let skip = false;
+  return brain.map.split(/\r?\n/).filter((line) => {
+    if (/^#{1,6}\s/.test(line)) skip = DONT_OPEN.test(line);
+    return !skip;
+  }).join("\n");
+}
+
+// Is this file one of them, or inside one? A bare file name counts in any folder.
+export function isClosed(rel, closed) {
+  return closed.some((entry) => {
+    const body = entry.replace(/[.+^${}()|[\]\\?]/g, "\\$&").replace(/\*+/g, (m) => (m.length > 1 ? ".*" : "[^/]*"));
+    const anywhere = !entry.includes("/") && /\.\w+$/.test(entry);
+    return new RegExp(`^${anywhere ? "(.*/)?" : ""}${body}(/|$)`).test(rel.toLowerCase());
+  });
 }
 
 // Path relative to the root, or null when it sits outside the Brain.

@@ -21,7 +21,7 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { findBrain, privatePaths, read, readEvent, relativeTo, slash } from "./lib/brain.mjs";
+import { closedPaths, findBrain, isClosed, read, readEvent, relativeTo, routes, slash } from "./lib/brain.mjs";
 
 const INDEXES = ["INDEX.md", "DEPARTMENT.md", "CLIENT.md"];
 const HOUSEKEEPING = new Set(["index.md", "department.md", "client.md", "system.md", "agents.md", "claude.md", "business-map.md"]);
@@ -79,16 +79,16 @@ function scan(text) {
   return { created, since, shell };
 }
 
-function skip(rel, priv) {
+function skip(rel, closed) {
   const low = rel.toLowerCase();
   return (!rel.includes("/") && ROOT_FILES.test(rel))
     || rel.split("/").some((part) => part.startsWith(".") || part.startsWith("~$"))
     || NOT_FILED.test(rel)
     || HOUSEKEEPING.has(path.posix.basename(low))
-    || priv.some((p) => low === p || low.startsWith(p + "/"));
+    || isClosed(rel, closed);
 }
 
-function bornSince(root, since, priv) {
+function bornSince(root, since, closed) {
   const found = [];
   let seen = 0;
   const walk = (dir, rel, depth) => {
@@ -99,8 +99,8 @@ function bornSince(root, since, priv) {
       if (++seen > SCAN_LIMIT) return;
       const r = rel ? `${rel}/${e.name}` : e.name;
       if (e.isDirectory()) {
-        if (!skip(`${r}/x`, priv)) walk(path.join(dir, e.name), r, depth + 1);
-      } else if (e.isFile() && !skip(r, priv)) {
+        if (!skip(`${r}/x`, closed)) walk(path.join(dir, e.name), r, depth + 1);
+      } else if (e.isFile() && !skip(r, closed)) {
         try { if (fs.statSync(path.join(dir, e.name)).birthtimeMs >= since) found.push(r); } catch {}
       }
     }
@@ -152,13 +152,14 @@ export function decide(event, { dir = stateDir() } = {}) {
   try { past = JSON.parse(fs.readFileSync(marker, "utf8")); } catch {}
   if (past.stops >= MAX_STOPS) return null;
 
-  const priv = privatePaths(brain);
+  const closed = closedPaths(brain);
   const { created, since, shell } = scan(readTranscript(transcript));
-  const candidates = new Set(created.map((f) => relativeTo(brain.root, path.resolve(cwd, slash(f)))).filter((r) => r && !skip(r, priv)));
-  if (shell && Number.isFinite(since)) bornSince(brain.root, since, priv).forEach((r) => candidates.add(r));
+  const candidates = new Set(created.map((f) => relativeTo(brain.root, path.resolve(cwd, slash(f)))).filter((r) => r && !skip(r, closed)));
+  if (shell && Number.isFinite(since)) bornSince(brain.root, since, closed).forEach((r) => candidates.add(r));
 
+  const map = routes(brain);
   const missing = [...candidates].filter((r) =>
-    !past.asked.includes(r) && fs.existsSync(path.join(brain.root, r)) && !filed(brain.root, brain.map, r));
+    !past.asked.includes(r) && fs.existsSync(path.join(brain.root, r)) && !filed(brain.root, map, r));
   if (!missing.length) return null;
 
   fs.mkdirSync(dir, { recursive: true });
