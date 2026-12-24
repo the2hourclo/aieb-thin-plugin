@@ -41,8 +41,8 @@ To update, run `hermes plugins install the2hourclo/aieb-thin-plugin/hermes --for
 
 1. Buy a skill or the membership at [aiemployeebuilders.com](https://aiemployeebuilders.com).
 2. Install the plugin and ask Claude for the skill, for example **"Run my Business X-Ray"**.
-3. A secure browser page opens. Sign in with Google using the email you paid with, and the skill unlocks.
-4. If your Google account uses a different email, open **Use a license key instead** on that page and paste the license key from your purchase receipt email.
+3. A secure browser page opens. Use the email you paid with: press **Continue with Google**, or type it and enter the 6-digit code we email you. Either way the skill unlocks.
+4. Still on the free skills? Say **"check my setup"** and Claude will walk you through signing in again.
 
 You connect each app once. If a purchase is refunded or a membership ends, paid skills stop on the next request. Renewing turns them back on without reinstalling anything.
 
@@ -137,7 +137,7 @@ In the Claude desktop app, update the marketplace through **Browse plugins → P
 | Connected, but member setup is incomplete | Stay in the same session. In the Claude app, select `/ai-employee-builder:setup-aieb` (the selected chip may shorten to `/setup-aieb`) or say **set up AI Employee Builder**. It asks four short questions and completes onboarding through the authenticated connector. Do not reconnect. |
 | Connected and paid, but no Project folder is attached | Authentication is complete; workspace setup is not. Open **New chat → Project → Add folder**, attach the persistent folder AI Employee Builder should use, then run setup again. Do not onboard in temporary scratch space. |
 | Claude opened a read-only or wrong Project folder | Open the existing Project that owns the AI Employee Builder workspace and attach its original folder with write access. Do not rebuild or replace its state in a new folder. |
-| Returning buyer is not recognized | Sign in with the Google address attached to the purchase. If that is not possible, use the license key from the purchase receipt, only on the secure browser page. |
+| Returning buyer is not recognized | Sign in with the email you paid with: press **Continue with Google**, or type it and enter the 6-digit code. Older Lemon Squeezy purchases can still use the license key from the purchase receipt. |
 | Subscription cancelled or lapsed | Resume or renew, then retry. Reinstallation is unnecessary. |
 | Network/VPN problem | Restore connectivity and retry; a transport error must not be described as a license rejection. |
 | Pre-0.30.0 install still works | Leave it intact until the remote rollout is confirmed, then update. Never tell a working buyer to delete `~/.aieb-mcp` manually. |

@@ -1,5 +1,5 @@
 ---
-description: Connect or verify AI Employee Builder through the remote OAuth connector. Existing verified members are recognized from their account; the Lemon Squeezy key remains a secure-page fallback and never belongs in chat.
+description: Connect or verify AI Employee Builder through the remote OAuth connector. Members sign in with the email they paid with, by Google or an emailed code; a license key never belongs in chat.
 allowed-tools: [Read, Write, Edit, Bash(mkdir *), Bash(git status *), Bash(git diff *), Bash(git init *), Bash(git branch *), Bash(git add *), Bash(git commit *)]
 ---
 
@@ -15,7 +15,7 @@ The shortest buyer path is:
 
 1. Confirm AI Employee Builder plugin v0.31.4 or later is installed. In the Claude desktop app, update the marketplace through **Browse plugins → Personal → aieb-thin-plugin → ⋯ → Check for updates**, then open **Customize → Plugins → AI Employee Builder → Update** if that button appears. Start a fresh session, type `/ai-employee-builder:setup-aieb`, choose the namespaced plugin skill, then press Enter or start the task. The selected chip may shorten to `/setup-aieb`; that is expected. The user can also say **set up AI Employee Builder** instead.
 2. When the host asks to authorize the AI Employee Builder connection, the member clicks **Connect**. In the Claude app, an expired authorization is repaired under **Customize → Connectors → aieb**. Reconnect there; disconnect first only if the host falsely leaves the expired connector marked **Connected**.
-3. On the first-party page, use the purchase already in this browser, an existing course account, or verified Google email. Use the Lemon Squeezy key only when none of those identifies the purchase.
+3. On the sign-in page, use the email they paid with, either with **Continue with Google** or by typing it and entering the 6-digit code we email them. The license key box is only for older Lemon Squeezy purchases.
 4. Return here and follow the local `setup-aieb` skill for the plan-aware access probe (verifying Builder access via `meta-create-skill`, or standalone `ai-business-brain` / `business-x-ray` access when Builder skills are locked) and any server-prompted member-setup completion.
 5. Before reading state or fetching onboarding, follow `setup-aieb` Step 4 to verify the workspace folder boundary (on Claude in a Project or folder, require an attached readable/writable Project folder and confirm any non-empty root first).
 6. Follow `setup-aieb` Step 5's plan-aware routing: standalone **AI Business Brain** buyers route directly to `ai-business-brain` (never `onboard`), while Builder or full-membership buyers resume or begin workspace onboarding from `.claude-state/progress-state.yaml`.
