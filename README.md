@@ -103,7 +103,7 @@ In the Claude desktop app, update the marketplace through **Browse plugins → P
 
 ### Connector declaration
 
-Both `.mcp.json` and `mcp.json` declare the remote resource:
+`.mcp.json` (Claude and Codex) declares the remote resource like this:
 
 ```json
 {
@@ -115,6 +115,8 @@ Both `.mcp.json` and `mcp.json` declare the remote resource:
   }
 }
 ```
+
+`mcp.json` (Agent Plugins hosts such as Antigravity) declares the same URL with `"type": "streamable-http"`. Those hosts skip a server whose type is `http`.
 
 ### Access and revocation
 

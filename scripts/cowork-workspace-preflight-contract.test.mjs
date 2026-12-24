@@ -47,7 +47,7 @@ assert.match(command, /before[^\n]*reading state or fetching onboarding/i);
 assert.match(command, /plan-aware access probe[\s\S]*standalone `ai-business-brain`/);
 assert.match(command, /standalone \*\*AI Business Brain\*\* buyers route directly to `ai-business-brain` \(never `onboard`\)/);
 
-const expectedVersion = "0.44.0";
+const expectedVersion = "0.44.1";
 for (const relative of ["plugin.json", ".claude-plugin/plugin.json", ".codex-plugin/plugin.json"]) {
   assert.equal(JSON.parse(read(relative)).version, expectedVersion, `${relative} version drifted`);
 }
@@ -55,7 +55,7 @@ const marketplace = JSON.parse(read(".claude-plugin/marketplace.json"));
 assert.equal(marketplace.metadata.version, expectedVersion);
 assert.equal(marketplace.plugins[0].version, expectedVersion);
 assert.equal(JSON.parse(read("skill-telemetry/config.json")).plugin_version, `ai-employee-builder-${expectedVersion}`);
-assert.match(read("scripts/aieb-mcp-proxy.mjs"), /return "0\.44\.0";/);
+assert.match(read("scripts/aieb-mcp-proxy.mjs"), /return "0\.44\.1";/);
 
 // Members' skill stubs are loaders; any helper a frontmatter hook needs is not shipped.
 for (const entry of fs.readdirSync(path.join(root, "skills"), { withFileTypes: true })) {
