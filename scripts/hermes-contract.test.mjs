@@ -58,4 +58,8 @@ for (const file of ["README.md", "hermes/README.md"]) {
 }
 assert.equal(json(".mcp.json").mcpServers.aieb.url, "https://api.aiemployeebuilders.com/mcp");
 assert.equal(json("mcp.json").mcpServers.aieb.url, "https://api.aiemployeebuilders.com/mcp");
+// Claude Code and Codex read .mcp.json, where the remote type is "http". Agent Plugins hosts
+// such as Antigravity read mcp.json and drop the server unless it says "streamable-http".
+assert.equal(json(".mcp.json").mcpServers.aieb.type, "http");
+assert.equal(json("mcp.json").mcpServers.aieb.type, "streamable-http");
 console.log("hermes packaging contract: separate loader roots, connectors, versions and member instructions pass");
