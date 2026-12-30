@@ -5,7 +5,7 @@
 A skill shipped by this plugin produced a great result. Capture it as a note rich enough that the author knows the move worth codifying and where. **Only the distilled note travels — genericize everything, never transcript text, file contents, names, or business specifics.**
 
 ## First: whose skill is it?
-Check where the flagged skill lives. If it's in the user's own `.claude/skills/` or `.agents/skills/` folder (a skill THEY authored), tell them: "That's your own skill — the win belongs in your copy. The retrospective skill can bake the winning move into its SKILL.md — want me to run it?" and STOP — do not send a note. Proceed below ONLY for the skills this plugin ships.
+Check where the flagged skill lives. If it's in the user's own `.claude/skills/` folder (on Codex, `skills/` or `.agents/skills/`) (a skill THEY authored), tell them: "That's your own skill — the win belongs in your copy. The retrospective skill can bake the winning move into its SKILL.md — want me to run it?" and STOP — do not send a note. Proceed below ONLY for the skills this plugin ships.
 
 ## Second: get consent for THIS note
 Ask plainly, once: "That worked well — want me to send the move to the author so the skill keeps it for everyone? One short anonymized note — no transcript or content leaves your machine." Proceed ONLY on an explicit yes. A yes covers this single note, nothing more. No answer or no = drop it silently.

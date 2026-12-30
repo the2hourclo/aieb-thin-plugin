@@ -128,9 +128,9 @@ After the workspace is verified and normal setup is complete, check `.aieb/retro
 
 - **If no:** write the same file with `enabled: false` so future setup runs respect the decision. The user can change it later by saying **enable my local improvement ledger** or **disable my local improvement ledger**.
 
-The plugin hook creates the runtime-local inbox only after opt-in: `.claude/.state/retrospective/inbox.jsonl` on Claude Code and Claude in a Project or folder, `.codex/.state/retrospective/inbox.jsonl` on Codex, and `.agents/.state/retrospective/inbox.jsonl` on another Agent Plugins-compatible host. All supported runtimes ingest into `.aieb/retrospective/ledger.jsonl` in the verified workspace.
+The plugin hook creates the runtime-local inbox only after opt-in: `.claude/.state/retrospective/inbox.jsonl` on Claude Code and Claude in a Project or folder, `.aieb/retrospective/codex-inbox.jsonl` on Codex, and `.agents/.state/retrospective/inbox.jsonl` on another Agent Plugins-compatible host. All supported runtimes ingest into `.aieb/retrospective/ledger.jsonl` in the verified workspace.
 
-Before the first capture, the hook appends those four private-state directories to the workspace `.gitignore` without replacing existing rules. Tell the user this protection is part of enabling the ledger.
+Before the first capture, the hook appends its private-state directories to the workspace `.gitignore` without replacing existing rules. Tell the user this protection is part of enabling the ledger.
 
 Never store transcript text in these files, never treat local capture as consent to send product feedback, and never treat a ledger item as approval to edit a skill. **Origin 2026-09-02:** cross-runtime AIEB clients needed durable improvement history without merging Claude/Codex private transcript stores. **Carve-out:** immediate manual retrospectives work without enabling the ledger.
 
@@ -139,7 +139,8 @@ Never store transcript text in these files, never treat local capture as consent
 When running in Codex:
 
 - Treat `AGENTS.md` as the workspace instruction file wherever a fetched legacy instruction says `CLAUDE.md`.
-- Treat `.agents/skills/` as the authored-skill directory wherever it says `.claude/skills/`.
+- Treat `skills/` as the authored-skill directory wherever it says `.claude/skills/`. Skills already in `.agents/skills/` stay there. Codex doesn't list what is in `skills/`, so give every skill you save there its own line in `AGENTS.md`, under "## AI Employees": `- When they ask for <the job, the way they'd say it>: read skills/<name>/SKILL.md first and follow it.`
+- Never create or write in `.agents/` or `.codex/`, and never run `git init`. Codex keeps those folders and `.git/` read-only, and on Windows an `.agents` or `.git` folder that Codex made itself locks it out of the whole project. (Origin: 2026-12-27 Codex test on Windows.)
 - Do not create Claude-only `.claude/agents`, `.claude/commands`, or `.claude/hooks` folders. Use Codex-native subagents, automations, and hooks.
 - Keep `.claude-state/` unchanged so the same workspace resumes across supported clients.
 - Verify only the explicitly marked AIEB-managed section in `AGENTS.md`; never replace unrelated instructions.

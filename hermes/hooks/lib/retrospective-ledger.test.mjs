@@ -95,6 +95,8 @@ try {
   assert.equal(local[0].source.transcript_path, transcript, "RETRO-008: source pointer stays runtime-local");
   assert.doesNotMatch(JSON.stringify(local[0]), /private correction/);
 
+  assert.equal(fs.existsSync(path.join(workspace, ".codex")), false, "a Codex capture never makes a .codex folder in the project");
+
   const replay = captureFeedbackEvents({
     cwd: workspace,
     runtime: "codex",
@@ -121,6 +123,26 @@ try {
   assert.equal(crossRuntime.invalid, 1, "RETRO-006: malformed input is preserved and counted");
   assert.equal(jsonl(ledgerPath).length, 2);
   assert.equal(fs.readFileSync(agentInbox, "utf8"), "{malformed\n");
+
+  // Events that plugin 0.44.0 and older left in .codex/ are still read, never repeated and never touched.
+  const upgraded = path.join(tempRoot, "upgraded-workspace");
+  const upgradedPaths = retrospectivePaths(upgraded, "codex");
+  fs.mkdirSync(path.dirname(upgradedPaths.preferences), { recursive: true });
+  fs.copyFileSync(retrospectivePaths(workspace).preferences, upgradedPaths.preferences);
+  fs.mkdirSync(path.dirname(upgradedPaths.legacyInbox), { recursive: true });
+  fs.writeFileSync(upgradedPaths.legacyInbox, `${JSON.stringify(local[0])}\n`, "utf8");
+  const legacyBefore = fs.readFileSync(upgradedPaths.legacyInbox, "utf8");
+  const repeat = captureFeedbackEvents({
+    cwd: upgraded,
+    runtime: "codex",
+    sessionId: "session-one",
+    transcriptPath: transcript,
+    matches: [{ signal: "friction", message_index: 0 }, { signal: "win", message_index: 4 }]
+  });
+  assert.equal(repeat.captured, 1, "an event already in the old inbox isn't captured again");
+  assert.equal(jsonl(upgradedPaths.inbox).length, 1, "the new event goes to the new inbox");
+  assert.equal(ingestRuntimeInboxes(upgraded).ingested, 2, "both inboxes reach the ledger");
+  assert.equal(fs.readFileSync(upgradedPaths.legacyInbox, "utf8"), legacyBefore);
 
   writePreferences(false);
   const optedOut = captureFeedbackEvents({

@@ -79,7 +79,7 @@ export function evaluateReadiness({ root, evidence = [], surface = "codex", acce
   return result("verified", null, "none", { canonical_path: checked.canonical_path,
     selected_root_evidence: selected, writable_access_evidence: grant,
     instruction_file: surface === "codex" ? "AGENTS.md" : "CLAUDE.md",
-    skill_home: surface === "codex" ? ".agents/skills" : ".claude/skills" });
+    skill_home: surface === "codex" ? "skills" : ".claude/skills" });
 }
 
 // Members and workflows attest host facts in three words; this builds the exact
@@ -181,9 +181,9 @@ export function reconcileWorkspace({ root, surface = "codex", rootResult, onboar
   if (rootResult?.root === "blocked") return { workspace: "blocked", missing: [], next_action: rootResult.next_action };
   if (rootResult?.root !== "verified") return { workspace: "unverified", missing: [], next_action: "confirm_root" };
   const instruction = surface === "codex" ? "AGENTS.md" : "CLAUDE.md";
-  const skillHome = surface === "codex" ? ".agents/skills" : ".claude/skills";
+  const skillHomes = surface === "codex" ? ["skills", ".agents/skills"] : [".claude/skills"];
   const missing = [];
-  if (!fs.existsSync(path.join(root, skillHome))) missing.push("scaffold");
+  if (!skillHomes.some((home) => fs.existsSync(path.join(root, home)))) missing.push("scaffold");
   const instructionText = fs.existsSync(path.join(root, instruction)) ? fs.readFileSync(path.join(root, instruction), "utf8") : "";
   if (!instructionText.includes("BUSINESS-MAP.md")) missing.push("instruction_block");
   const map = path.join(root, "BUSINESS-MAP.md");

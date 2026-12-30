@@ -86,7 +86,9 @@ try {
   assert.equal(fire(workspace(), { source: "compact" }), null, "compaction never nudges");
   assert.equal(fire(workspace((dir) => put(dir, ".claude/skills/reply/SKILL.md", "x"))), null, "a workspace with authored skills is not fresh");
   assert.equal(fire(workspace((dir) => put(dir, ".claude/skills/reply/SKILL.md", "x")), { codex: false }), null);
-  assert.ok(fire(workspace((dir) => put(dir, ".claude/skills/reply/SKILL.md", "x")), { codex: true }), "Codex looks in .agents/skills, not .claude/skills");
+  assert.ok(fire(workspace((dir) => put(dir, ".claude/skills/reply/SKILL.md", "x")), { codex: true }), "Codex looks in skills and .agents/skills, not .claude/skills");
+  assert.equal(fire(workspace((dir) => put(dir, "skills/reply/SKILL.md", "x")), { codex: true }), null);
+  assert.ok(fire(workspace((dir) => put(dir, "skills/first-aid.txt", "x")), { codex: true }), "an everyday folder called skills is not an AI Employee");
   assert.equal(fire(workspace((dir) => put(dir, ".agents/skills/reply/SKILL.md", "x")), { codex: true }), null);
   assert.equal(fire(workspace((dir) => put(dir, ".claude-state/progress-state.yaml", "onboarding:\n  completed_at: 2026-09-01\n"))), null, "onboarded (state file) is silent");
   assert.equal(fire(workspace((dir) => put(dir, ".claude-state/onboarding-progress.json", JSON.stringify({ completed_at: "2026-09-01", phases: {} })))), null, "onboarded (legacy record) is silent");

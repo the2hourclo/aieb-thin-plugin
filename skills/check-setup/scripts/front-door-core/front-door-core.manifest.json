@@ -8,8 +8,8 @@
     },
     {
       "path": "readiness.mjs",
-      "sha256_raw": "52a01c06c346ff284e9751c2bd68d0146f5bc3caa404409f39f8a4a08ad03907",
-      "sha256_eol_normalized": "3537487544f68a9c1345f1b45eb1ba9a165abb7bbb22035a9ba79c294dbf1be5"
+      "sha256_raw": "7b667ef9bfeff6b2a90be78764720a0856c157a87eb6b80b00f4d58dd5ca176f",
+      "sha256_eol_normalized": "7b667ef9bfeff6b2a90be78764720a0856c157a87eb6b80b00f4d58dd5ca176f"
     },
     {
       "path": "identity.mjs",
