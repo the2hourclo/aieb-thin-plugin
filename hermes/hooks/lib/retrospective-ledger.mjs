@@ -13,10 +13,16 @@ const RUNTIMES = new Set(["claude", "codex", "agent"]);
 const SIGNALS = new Set(["friction", "win"]);
 const STATES = new Set(["unreviewed", "reviewed", "proposed", "approved", "dismissed", "applied"]);
 const SHARED_REL = [".aieb", "retrospective"];
+// Codex keeps its inbox beside the ledger: setup tells it never to make a
+// `.codex` folder in the owner's project (2026-12-30).
 const RUNTIME_REL = {
   claude: [".claude", ".state", "retrospective", "inbox.jsonl"],
-  codex: [".codex", ".state", "retrospective", "inbox.jsonl"],
+  codex: [...SHARED_REL, "codex-inbox.jsonl"],
   agent: [".agents", ".state", "retrospective", "inbox.jsonl"]
+};
+// Where plugin 0.44.0 and older wrote Codex events. Read, never written.
+const LEGACY_INBOX_REL = {
+  codex: [".codex", ".state", "retrospective", "inbox.jsonl"]
 };
 const GITIGNORE_ENTRIES = [
   ".aieb/retrospective/",
@@ -138,8 +144,16 @@ export function retrospectivePaths(cwd, runtime = "agent") {
     archive: path.join(sharedRoot, "archive.jsonl"),
     syncState: path.join(sharedRoot, "sync-state.json"),
     lock: path.join(sharedRoot, ".ingest.lock"),
-    inbox: path.join(cwd, ...RUNTIME_REL[safeRuntime])
+    inbox: path.join(cwd, ...RUNTIME_REL[safeRuntime]),
+    legacyInbox: LEGACY_INBOX_REL[safeRuntime] ? path.join(cwd, ...LEGACY_INBOX_REL[safeRuntime]) : null
   };
+}
+
+function readRuntimeInboxes(paths) {
+  const current = readJsonl(paths.inbox);
+  if (!paths.legacyInbox) return current;
+  const legacy = readJsonl(paths.legacyInbox);
+  return { records: [...legacy.records, ...current.records], invalid: legacy.invalid + current.invalid };
 }
 
 export function readRetrospectivePreferences(cwd) {
@@ -242,7 +256,7 @@ export function captureFeedbackEvents({ cwd, runtime, sessionId, transcriptPath,
   // same idempotency key.
   const sessionRef = sha256(transcriptPath || sessionId || "unknown-session");
   let captured = 0;
-  const seen = new Set(readJsonl(paths.inbox).records.map((record) => record?.event_id).filter(Boolean));
+  const seen = new Set(readRuntimeInboxes(paths).records.map((record) => record?.event_id).filter(Boolean));
 
   for (const match of matches || []) {
     if (!SIGNALS.has(match?.signal) || !Number.isInteger(match?.message_index) || match.message_index < 0) continue;
@@ -292,8 +306,7 @@ export function ingestRuntimeInboxes(cwd, now = new Date()) {
     invalid += archived.records.filter((record) => validateSharedEvent(record).length > 0).length;
 
     for (const runtime of RUNTIMES) {
-      const inbox = retrospectivePaths(cwd, runtime).inbox;
-      const parsed = readJsonl(inbox);
+      const parsed = readRuntimeInboxes(retrospectivePaths(cwd, runtime));
       invalid += parsed.invalid;
       for (const local of parsed.records) {
         if (validateLocalEvent(local).length > 0) {

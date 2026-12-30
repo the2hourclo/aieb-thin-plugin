@@ -39,7 +39,7 @@ const PROXY_VERSION = (() => {
       // Try the next supported manifest shape.
     }
   }
-  return "0.44.0";
+  return "0.45.0";
 })();
 
 // Served ONCE per session via MCP initialize `instructions` (the host loads it
@@ -69,7 +69,7 @@ const SERVER_INSTRUCTIONS =
 
 const CODEX_PLATFORM_INSTRUCTIONS =
   `\n6. Codex compatibility: when a fetched AIEB instruction says CLAUDE.md, use the workspace AGENTS.md instead; ` +
-  `when it says .claude/skills, use .agents/skills; when it says .claude/evals, use .agents/evals. ` +
+  `when it says .claude/skills, use skills; when it says .claude/evals, use .claude-state/evals. Never create .agents or .codex, and never run git init: on Windows that can lock Codex out of the folder. ` +
   `Do not create Claude-only .claude/agents, .claude/commands, ` +
   `or .claude/hooks folders. Keep .claude-state unchanged because it is AIEB's shared product-state directory. ` +
   `Use Codex plans and user-input controls in place of Claude-specific TodoWrite or AskUserQuestion tools. Only ` +

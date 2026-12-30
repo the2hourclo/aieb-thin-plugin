@@ -83,7 +83,7 @@ No transcript, prompt, uploaded file, memory, license key, or customer business 
 
 #### Optional local Continuous Improvement Ledger (v0.32.0+)
 
-After the buyer explicitly opts in during setup, the retrospective hook records pointer-only `win` and `friction` events in that runtime's workspace inbox and ingests them into `.aieb/retrospective/ledger.jsonl`. Claude Code and Claude in a Project or folder use `.claude/.state/retrospective/inbox.jsonl`; Codex uses `.codex/.state/retrospective/inbox.jsonl`; another Agent Plugins-compatible host uses `.agents/.state/retrospective/inbox.jsonl`.
+After the buyer explicitly opts in during setup, the retrospective hook records pointer-only `win` and `friction` events in that runtime's workspace inbox and ingests them into `.aieb/retrospective/ledger.jsonl`. Claude Code and Claude in a Project or folder use `.claude/.state/retrospective/inbox.jsonl`; Codex uses `.aieb/retrospective/codex-inbox.jsonl`; another Agent Plugins-compatible host uses `.agents/.state/retrospective/inbox.jsonl`.
 
 The collector does not copy transcript text, make network requests, edit skills, or authorize product feedback. Full transcript locations remain in the originating runtime inbox and never enter the shared ledger. Before first capture, the four private-state directories are added to the workspace `.gitignore` without replacing existing rules. Missing, declined, malformed, or unsafe preferences keep capture off; manual retrospective remains available. The workspace can opt out at any time by setting `.aieb/retrospective/preferences.json` to `enabled: false`.
 

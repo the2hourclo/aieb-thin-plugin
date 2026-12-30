@@ -44,7 +44,11 @@ const PLUGIN_NAME = "ai-employee-builder";
 const MAX_NUDGES = 3;
 const IS_CODEX = Boolean(process.env.PLUGIN_ROOT);
 const IS_HERMES = process.env.AIEB_RUNTIME === "hermes-agent";
-const AUTHORING_SKILLS = process.env.AIEB_AUTHORING_SKILLS || (IS_CODEX || IS_HERMES ? path.join(".agents", "skills") : path.join(".claude", "skills"));
+const LEGACY_CODEX_SKILLS = path.join(".agents", "skills");
+const AUTHORING_SKILLS = process.env.AIEB_AUTHORING_SKILLS ? [process.env.AIEB_AUTHORING_SKILLS]
+  : IS_HERMES ? [LEGACY_CODEX_SKILLS] : IS_CODEX ? ["skills", LEGACY_CODEX_SKILLS] : [path.join(".claude", "skills")];
+// An empty folder counts on Claude and in Codex's earlier home. "skills" is an everyday name, so it needs a real skill inside.
+const NEEDS_A_SKILL = (home) => IS_HERMES || Boolean(process.env.AIEB_AUTHORING_SKILLS) || home === "skills";
 
 function claudeRoot() {
   if (process.env.PLUGIN_DATA) return process.env.PLUGIN_DATA;
@@ -75,9 +79,10 @@ function isFreshWorkspace(cwd) {
     if (fs.existsSync(stateFilePath(cwd))) return false;
     if (fs.existsSync(path.join(cwd, ".claude-state", "onboarding-progress.json"))) return false;
     if (fs.existsSync(path.join(cwd, "BUSINESS-MAP.md"))) return false;
-    const skillsPath = path.resolve(cwd, AUTHORING_SKILLS);
-    if (fs.existsSync(skillsPath) && fs.statSync(skillsPath).isDirectory()) {
-      if ((!IS_HERMES && !process.env.AIEB_AUTHORING_SKILLS) || fs.readdirSync(skillsPath, { recursive: true }).some((name) => /(^|[\\/])SKILL\.md$/i.test(String(name)))) return false;
+    for (const home of AUTHORING_SKILLS) {
+      const skillsPath = path.resolve(cwd, home);
+      if (!fs.existsSync(skillsPath) || !fs.statSync(skillsPath).isDirectory()) continue;
+      if (!NEEDS_A_SKILL(home) || fs.readdirSync(skillsPath, { recursive: true }).some((name) => /(^|[\\/])SKILL\.md$/i.test(String(name)))) return false;
     }
   } catch {
     return false;
