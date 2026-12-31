@@ -49,14 +49,25 @@ function fire(dir, { source: eventSource = "startup", codex = false, data = path
 // fetched. The same text reaches every buyer; these assertions follow it for each single-skill plan.
 const FETCH_ONBOARD = /`skill_id: onboard`|`get_skill` tool for `onboard`/g;
 function planChecked(text, label) {
-  const check = text.indexOf("call `get_skill` with `skill_id: meta-create-skill`");
+  const check = text.indexOf("call the server's `get_skill` with `skill_id: check-setup`");
   const locked = text.indexOf("If it comes back locked, never fetch or resume `onboard`", check);
-  const opens = text.indexOf("Only if `meta-create-skill` opens, ", locked);
+  const opens = text.indexOf("Only if `check-setup` opens, ", locked);
   const fetches = [...text.matchAll(FETCH_ONBOARD)].map((m) => m.index);
   assert.ok(check >= 0 && locked > check && opens > locked, `${label}: the plan is checked, with a locked branch`);
   assert.ok(fetches.length === 1 && fetches[0] > opens, `${label}: onboard is fetched only after the plan check opens`);
   const route = text.slice(locked, opens);
-  for (const plan of ["business-x-ray", "self-improving-ai"]) assert.ok(route.includes(`\`${plan}\``), `${label}: a ${plan} buyer is sent to ${plan}`);
+  // What each plan opens, from the server's plan list on 31 Dec 2026. Walk the text the way a buyer's chat would.
+  const gate = /`skill_id: ([a-z-]+)`/.exec(text.slice(check))[1];
+  const order = [...route.matchAll(/`([a-z-]+)`/g)].map((m) => m[1]).filter((id) => id !== "onboard" && id !== "get_skill");
+  for (const [plan, opens_, lands] of [
+    ["Business Brain", ["ai-business-brain"], "ai-business-brain"],
+    ["X-Ray", ["business-x-ray"], "business-x-ray"],
+    ["Brain and X-Ray", ["ai-business-brain", "business-x-ray"], "ai-business-brain"],
+    ["Self-Improving AI", ["self-improving-ai"], "self-improving-ai"],
+    ["skill builder alone", ["meta-create-skill"], "meta-create-skill"],
+    ["Challenge before its start", ["onboard", "check-setup", "business-x-ray"], "onboard"],
+    ["Builder membership", ["onboard", "check-setup", "meta-create-skill", "ai-business-brain", "business-x-ray"], "onboard"]
+  ]) assert.equal(opens_.includes(gate) ? "onboard" : order.find((id) => opens_.includes(id)), lands, `${label}: ${plan}`);
   assert.match(route, /stop at the first that opens and carry on with that skill/);
   assert.match(route, /Leave any setup files in this folder as they are/);
 }
@@ -126,7 +137,7 @@ try {
     assert.match(midFlight, /do their thing first and offer the resume once, at a natural pause/);
     assert.match(midFlight, /standalone AI Business Brain access.*stay on `ai-business-brain` and do NOT push Builder onboarding/);
     planChecked(midFlight, label);
-    assert.ok(midFlight.indexOf("say in ONE line where you both left off") > midFlight.indexOf("Only if `meta-create-skill` opens, "), `${label}: nobody hears about unfinished setup before the plan check`);
+    assert.ok(midFlight.indexOf("say in ONE line where you both left off") > midFlight.indexOf("Only if `check-setup` opens, "), `${label}: nobody hears about unfinished setup before the plan check`);
     assert.ok(!midFlight.includes(OFFER), `${label}: the fresh-workspace offer is not made mid-flight`);
 
     // Mid-flight state alongside BUSINESS-MAP.md stays entitlement-aware on both Claude and Codex

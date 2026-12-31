@@ -49,17 +49,21 @@ assert.match(command, /standalone \*\*AI Business Brain\*\* buyers route directl
 // X-Ray-only and Self-Improving AI-only buyers: their own route, before any onboarding state is read.
 const oneSkillGuard = setup.indexOf("**One-skill guard");
 assert.ok(oneSkillGuard > preflight && oneSkillGuard < setup.indexOf("For Builder or full-membership accounts, read `.claude-state/progress-state.yaml` first"), "one-skill guard must come after the folder check and before onboarding state");
-assert.match(setup, /One-skill guard[^\n]*`business-x-ray` or `self-improving-ai`[^\n]*\*\*Never fetch or resume `onboard`\*\*, in a new folder or in one with an unfinished/);
-assert.match(command, /X-Ray-only or Self-Improving AI-only buyers go to the skill they bought \(never `onboard` either\)/);
+assert.match(setup, /One-skill guard[^\n]*`business-x-ray`, `self-improving-ai` or `meta-create-skill`[^\n]*\*\*Never fetch or resume `onboard`\*\*, in a new folder or in one with an unfinished/);
+assert.match(command, /X-Ray-only, Self-Improving AI-only or skill-builder-only buyers go to the skill they bought \(never `onboard` either\)/);
 // The other two doors to onboarding check the plan first too.
 const next = read("commands/whats-next.md");
 const planGate = next.indexOf("**Check the plan before you offer or resume setup.**");
 assert.ok(planGate >= 0 && planGate < next.indexOf("**No state file (fresh workspace).**") && planGate < next.indexOf("**Onboarding not complete**"), "what's next checks the plan before any setup branch");
-assert.match(next, /never fetch or resume `onboard` and don't offer workspace setup, even when a state file is present\. Try `ai-business-brain`, then `business-x-ray`, then `self-improving-ai`/);
+assert.match(next, /never fetch or resume `onboard` and don't offer workspace setup, even when a state file is present\. Try `ai-business-brain`, then `business-x-ray`, then `self-improving-ai`, then `meta-create-skill`/);
 const loader = read("skills/onboard/SKILL.md");
 assert.ok(loader.indexOf("If it comes back locked, don't fetch `onboard`: follow the local `setup-aieb` skill") > 0 && loader.indexOf("If it comes back locked") < loader.indexOf('skill_id="onboard"'), "the onboard loader checks the plan first");
-assert.match(check, /found only `business-x-ray` or `self-improving-ai`, skip items 1 to 5/);
-assert.match(check, /\*\*X-Ray-only\*\* or \*\*Self-Improving AI-only\*\* buyers this is not a finding/);
+// One check everywhere: the server's check-setup, which opens for exactly the plans that include onboard.
+for (const [name, text] of [["setup-aieb", setup], ["check-setup", check], ["whats-next", next]]) assert.match(text, /the server's `get_skill` with `skill_id: check-setup`, `path: SKILL\.md`, `section: contents`/, name);
+assert.match(loader, /the server's `get_skill\(skill_id="check-setup"/);
+assert.match(command, /via the server's `check-setup`/);
+assert.match(check, /found only `business-x-ray`, `self-improving-ai` or `meta-create-skill`, skip items 1 to 5/);
+assert.match(check, /\*\*X-Ray-only\*\*, \*\*Self-Improving AI-only\*\* or \*\*skill-builder-only\*\* buyers this is not a finding/);
 
 const expectedVersion = "0.45.1";
 for (const relative of ["plugin.json", ".claude-plugin/plugin.json", ".codex-plugin/plugin.json"]) {

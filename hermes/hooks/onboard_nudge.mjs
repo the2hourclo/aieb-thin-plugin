@@ -127,18 +127,19 @@ function bumpCount(counterFile, cwd, newCount) {
   }
 }
 
-// Buyers of a single skill (Business Brain, X-Ray or Self-Improving AI) have no `onboard`
-// access, and only the server knows the plan. Every branch below that can reach `onboard`
-// carries this check. It is spelled out here because Hermes ships the hooks without the
+// Buyers of a single skill (Business Brain, X-Ray, Self-Improving AI or the skill builder) have no
+// `onboard` access, and only the server knows the plan. Every branch below that can reach `onboard`
+// carries this check. It asks for the server's `check-setup` because the server opens that skill for
+// exactly the plans that include `onboard`; `meta-create-skill` is also sold alone, so it proves nothing. It is spelled out here because Hermes ships the hooks without the
 // `setup-aieb` skill.
 const ONE_SKILL_PLAN =
   "never fetch or resume `onboard`: call `get_skill` the same way for `ai-business-brain`, then `business-x-ray`, then " +
-  "`self-improving-ai`, stop at the first that opens and carry on with that skill, which is the one they bought. Leave any setup " +
+  "`self-improving-ai`, then `meta-create-skill`, stop at the first that opens and carry on with that skill, which is the one they bought. Leave any setup " +
   "files in this folder as they are. If none opens, pass on the server's message once and stop";
 const PLAN_CHECK =
-  "check their plan before anything else: call `get_skill` with `skill_id: meta-create-skill`, `path: SKILL.md`, " +
-  "`section: contents` (a request to sign in is not a lock; let it finish, then try again). If it comes back locked, " +
-  `${ONE_SKILL_PLAN}. Only if \`meta-create-skill\` opens, `;
+  "check their plan before anything else: call the server's `get_skill` with `skill_id: check-setup`, `path: SKILL.md`, " +
+  "`section: contents`, only to see whether it opens; don't run it and don't use the local copy (a request to sign in is not a lock; let it finish, then try again). If it comes back locked, " +
+  `${ONE_SKILL_PLAN}. Only if \`check-setup\` opens, `;
 
 // The one line a member may be offered on a fresh workspace. Change the wording
 // here and nowhere else; the tests read this constant from the source.

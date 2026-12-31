@@ -5,7 +5,7 @@ description: Setup employee · First-run setup for the ai-employee-builder plugi
 
 # onboard — MCP loader
 
-Check the plan first, unless `setup-aieb` or a session note already did in this chat: call `get_skill(skill_id="meta-create-skill", path="SKILL.md", section="contents")`. If it comes back locked, don't fetch `onboard`: follow the local `setup-aieb` skill, which opens the skill they bought.
+Check the plan first, unless `setup-aieb` or a session note already did in this chat: call the server's `get_skill(skill_id="check-setup", path="SKILL.md", section="contents")`, only to see whether it opens. If it comes back locked, don't fetch `onboard`: follow the local `setup-aieb` skill, which opens the skill they bought.
 
 Then load the licensed instructions before doing this job:
 
