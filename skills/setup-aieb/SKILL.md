@@ -25,6 +25,13 @@ Use the AIEB MCP tools available in this session. Tool prefixes vary by host, so
 
 **Ledger-only request:** If the user asked only to enable or disable the local improvement ledger, do not rerun connector or member onboarding. Verify the current workspace root is durable and writable, then go directly to Step 6 and record the requested preference. On Claude in a Project or folder, the Project-folder boundary in Step 4 still applies because scratch space cannot hold a durable ledger.
 
+**Update-only request:** If the user asked only about the update reminder or how to update, give them the step for the app they are in and stop. Don't run setup, and don't tell them to install the plugin again: that leaves an installed plugin on its old version.
+
+- **Codex:** quit Codex fully (not only its window), open it again, and start a new chat. Codex updates the plugin by itself when it opens. Still reminded after that? Run `codex plugin marketplace upgrade aieb-thin-plugin`, then quit and open Codex again.
+- **Claude Code:** `/plugin marketplace update aieb-thin-plugin`, then `/reload-plugins`. If Claude Code doesn't know that marketplace, the plugin comes from their Claude account: update it in the Claude app as below, then restart Claude Code.
+- **Claude desktop app:** **Browse plugins → Personal → aieb-thin-plugin → ⋯ → Check for updates**, then **Customize → Plugins → AI Employee Builder → Update** if that button appears, then start a new chat.
+- **To stop needing this in Claude:** turn on automatic updates for `aieb-thin-plugin`, once. Claude Code: `/plugin` → **Marketplaces**. Claude desktop app: **Sync automatically**.
+
 ## 0. Confirm the current shell is loaded
 
 Search lazy-loaded tools for one ending in `get_skill`. If it does not exist after a real tool search, the connector did not load.
@@ -35,14 +42,8 @@ Search lazy-loaded tools for one ending in `get_skill`. If it does not exist aft
 > **Invocation rule — origin 2026-09-01:** A real Cowork test treated a bare typed `/setup-aieb` as an unknown skill, while the namespaced plugin skill launched correctly and then displayed the short chip. This namespace requirement applies to selecting the plugin skill in the Claude app; Claude Code's installed slash command and the natural-language route remain valid.
 
 > **Update and reconnect rule — origin 2026-09-01:** Live UI verification showed that marketplace refresh, installed-plugin update, and connector authorization live on three different screens. Follow the named routes above. Do not disconnect a healthy connector merely to refresh the plugin; disconnect-first is reserved for the false-Connected expired state.
-- **Claude Code:** refresh/install `ai-employee-builder@aieb-thin-plugin`, run `/reload-plugins`, then inspect `/mcp` and connect AIEB.
-- **Codex:** run the commands below, then start a fresh task:
-
-  ```text
-  codex plugin marketplace upgrade aieb-thin-plugin
-  codex plugin add ai-employee-builder@aieb-thin-plugin
-  Start a fresh Codex task and say: set up AI Employee Builder
-  ```
+- **Claude Code:** run `/plugin marketplace update aieb-thin-plugin`, then `/reload-plugins`, then inspect `/mcp` and connect AIEB.
+- **Codex:** quit Codex fully (not only its window) and open it again, which updates the plugin. Then start a fresh task and say **set up AI Employee Builder**.
 
 If Codex presents a hook review for this non-managed plugin, the user may review and trust the hooks; hook support is optional and does not authorize paid access. Do not improvise a key-bearing connector.
 
@@ -154,4 +155,4 @@ When running in Codex:
 
 ---
 
-**Version:** 2.8 — a paid member on the free skills is sent to sign in again with the email they paid with (Google or a typed email plus code), single-skill buyers are checked for every skill sold alone and go straight to the skill they bought instead of member onboarding, and a browser session is sent to the desktop app first (2026-12-23). Previous v2.7 — plain words to the member, nothing outside the workspace before the member asks, and "Cowork" is now "Claude in a Project or folder" (2026-10-05). Previous v2.6 — setup offers an opt-in, pointer-only Continuous Improvement Ledger after durable workspace verification (2026-09-02); v2.5 separated connector, entitlement, and Cowork workspace readiness.
+**Version:** 2.9 — the update steps now update the plugin, and an update question gets its step instead of a setup run (2026-12-31). Origin: installing again left the old version in place in Claude Code and Codex, and in 2 of 4 test chats the AI passed on this file's old Codex step. Carve-out: a first install still uses the install command. Previous v2.8 — a paid member on the free skills is sent to sign in again with the email they paid with (Google or a typed email plus code), single-skill buyers are checked for every skill sold alone and go straight to the skill they bought instead of member onboarding, and a browser session is sent to the desktop app first (2026-12-23). Previous v2.7 — plain words to the member, nothing outside the workspace before the member asks, and "Cowork" is now "Claude in a Project or folder" (2026-10-05). Previous v2.6 — setup offers an opt-in, pointer-only Continuous Improvement Ledger after durable workspace verification (2026-09-02); v2.5 separated connector, entitlement, and Cowork workspace readiness.

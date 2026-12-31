@@ -65,7 +65,7 @@ assert.match(command, /via the server's `check-setup`/);
 assert.match(check, /found only `business-x-ray`, `self-improving-ai` or `meta-create-skill`, skip items 1 to 5/);
 assert.match(check, /\*\*X-Ray-only\*\*, \*\*Self-Improving AI-only\*\* or \*\*skill-builder-only\*\* buyers this is not a finding/);
 
-const expectedVersion = "0.45.1";
+const expectedVersion = "0.45.2";
 for (const relative of ["plugin.json", ".claude-plugin/plugin.json", ".codex-plugin/plugin.json"]) {
   assert.equal(JSON.parse(read(relative)).version, expectedVersion, `${relative} version drifted`);
 }
@@ -73,7 +73,7 @@ const marketplace = JSON.parse(read(".claude-plugin/marketplace.json"));
 assert.equal(marketplace.metadata.version, expectedVersion);
 assert.equal(marketplace.plugins[0].version, expectedVersion);
 assert.equal(JSON.parse(read("skill-telemetry/config.json")).plugin_version, `ai-employee-builder-${expectedVersion}`);
-assert.match(read("scripts/aieb-mcp-proxy.mjs"), /return "0\.45\.1";/);
+assert.match(read("scripts/aieb-mcp-proxy.mjs"), /return "0\.45\.2";/);
 
 // Members' skill stubs are loaders; any helper a frontmatter hook needs is not shipped.
 for (const entry of fs.readdirSync(path.join(root, "skills"), { withFileTypes: true })) {

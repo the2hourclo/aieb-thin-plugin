@@ -260,7 +260,8 @@ async function updatePingOnCodex() {
   assert.equal(code, 0);
   const ctx = JSON.parse(stdout).hookSpecificOutput.additionalContext;
   assert.match(ctx, new RegExp(`this workspace has v${version.replace(/\./g, "\\.")}`));
-  assert.match(ctx, /codex plugin add/, "Codex update steps are used");
+  assert.match(ctx, /quit Codex fully/, "Codex update steps are used");
+  assert.doesNotMatch(ctx, /plugin add|plugin install|check my setup/, "no step that changes nothing, or that a plan may not include");
   assert.match(ctx, /say "set up AI Employee Builder"/);
   assert.doesNotMatch(ctx, /set up AIEB|Cowork\/Desktop/);
   const updateSource = fs.readFileSync(path.join(hooksDir, "update_ping.mjs"), "utf8");
@@ -272,6 +273,7 @@ async function updatePingOnCodex() {
 
 {
   const offenders = [];
+  const installsAgain = [];
   const skip = new Set([".git", "scripts", "node_modules", "hermes", ".test-runtime"]);
   const scan = (dir) => {
     for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -279,12 +281,15 @@ async function updatePingOnCodex() {
       const p = path.join(dir, entry.name);
       if (entry.isDirectory()) scan(p);
       else if (/\.(md|mjs|json)$/.test(entry.name) && !/\.test\.mjs$/.test(entry.name)) {
-        if (fs.readFileSync(p, "utf8").includes("report_skill_feedback")) offenders.push(path.relative(root, p));
+        const text = fs.readFileSync(p, "utf8");
+        if (text.includes("report_skill_feedback")) offenders.push(path.relative(root, p));
+        if (/codex plugin add/.test(text)) installsAgain.push(path.relative(root, p));
       }
     }
   };
   scan(root);
   assert.deepEqual(offenders, [], "report_skill_feedback is not in the live tool catalog");
+  assert.deepEqual(installsAgain, [], "codex plugin add leaves an installed plugin on its old version, and an AI passes on whichever file still says it");
 }
 {
   const researcher = fs.readFileSync(path.join(root, "agents", "youtube-researcher.md"), "utf8").split("\n").find((l) => l.startsWith("tools:"));

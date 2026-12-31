@@ -195,25 +195,28 @@ function templateVersion(remote) {
   return Number.isFinite(n) ? Math.trunc(n) : null;
 }
 
-const UPDATE_CMDS = IS_CODEX
-  ? `codex plugin add ${PLUGIN_NAME}@${MARKETPLACE}  →  start a fresh Codex thread  →  say "set up AI Employee Builder"`
-  : `Claude Code: /plugin install ${PLUGIN_NAME}@${MARKETPLACE}  →  /reload-plugins  →  say "set up AI Employee Builder". ` +
+// Installing an installed plugin again leaves it on its old version, so neither
+// app is told to install (tested 2026-12-31). Codex updates the plugin when it opens.
+const UPDATE_CMDS = (IS_CODEX
+  ? `quit Codex fully (not only its window), open it again, and start a new chat. Codex updates the plugin by itself when it opens`
+  : `Claude Code: /plugin marketplace update ${MARKETPLACE}  →  /reload-plugins. ` +
     `Claude desktop app: Browse plugins → Personal → ${MARKETPLACE} → ⋯ → Check for updates; ` +
-    `then Customize → Plugins → AI Employee Builder → Update if shown; ` +
-    `start a fresh task and say "set up AI Employee Builder"`;
+    `then Customize → Plugins → AI Employee Builder → Update if shown; then start a new chat. ` +
+    `To stop needing this, turn on automatic updates for ${MARKETPLACE} ` +
+    `(Claude Code: /plugin → Marketplaces; Claude desktop app: Sync automatically)`) +
+  `. Only if the app then asks to sign in: say "set up AI Employee Builder"`;
 
 const FIRM =
   `[${PLUGIN_NAME} hook] The AI Employee Builder plugin shell installed here is v{have}, ` +
   `below the minimum supported v{min}. It may misbehave until updated. At a natural ` +
-  `opening, tell the user plainly and give the exact steps: {update_commands}. After updating, ` +
-  `suggest they say 'check my setup' so their workspace gets refreshed too. (Paid skill ` +
-  `content already updates automatically — this is only the local shell.)`;
+  `opening, tell the user plainly and give exactly these steps for the app they are in: ` +
+  `{update_commands}. (Paid skill content already updates automatically — this is only the local shell.)`;
 
 const GENTLE =
   `[${PLUGIN_NAME} hook] A newer AI Employee Builder plugin shell is available (v{latest}; ` +
   `this workspace has v{have}). When there's a natural opening, ` +
-  `mention it ONCE, casually, with the steps: {update_commands}, and that afterwards they can ` +
-  `say 'check my setup' to refresh their workspace. Don't push or interrupt a task. ` +
+  `mention it ONCE, casually, with exactly these steps for the app they are in: {update_commands}. ` +
+  `Don't push or interrupt a task. ` +
   `(Skill content updates automatically — this only refreshes the local shell.)`;
 
 const WORKSPACE_BEHIND =

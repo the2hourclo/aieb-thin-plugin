@@ -43,7 +43,8 @@ test("Claude Code/app and Codex ignore Hermes versions and feed without the runt
       assert.equal(optedOut, baseline, `${host} output is unchanged`);
       assert.match(baseline, /v99\.0\.0/);
       assert.doesNotMatch(baseline, /hermes-only-command|v77\.0\.0|v55\.0\.0/);
-      assert.ok(baseline.includes(host === "codex" ? "codex plugin add" : "Claude desktop app: Browse plugins"));
+      assert.doesNotMatch(baseline, /plugin add|plugin install/, "installing again never updates");
+      assert.ok(baseline.includes(host === "codex" ? "quit Codex fully" : "Claude desktop app: Browse plugins"));
     }
   } finally {
     await new Promise((resolve) => server.close(resolve));

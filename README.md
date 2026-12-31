@@ -91,13 +91,16 @@ The bundled `scripts/retrospective-ledger.mjs` helper performs deterministic ing
 
 ### Update an existing install
 
+In Claude Code:
+
 ```text
-/plugin marketplace add https://github.com/the2hourclo/aieb-thin-plugin
 /plugin marketplace update aieb-thin-plugin
-/plugin install ai-employee-builder@aieb-thin-plugin
 /reload-plugins
-/setup-aieb
 ```
+
+Running `/plugin install` again leaves an installed plugin on its old version. To get updates without asking, turn on auto-update for `aieb-thin-plugin` under `/plugin` → **Marketplaces**, or **Sync automatically** for it in the Claude desktop app.
+
+In Codex, quit the app fully, open it again and start a new chat. Codex updates the plugin when it opens.
 
 In the Claude desktop app, update the marketplace through **Browse plugins → Personal → aieb-thin-plugin → ⋯ → Check for updates**, then open **Customize → Plugins → AI Employee Builder → Update** if that button appears. Start a fresh session, type `/ai-employee-builder:setup-aieb`, choose the namespaced plugin skill, then press Enter or start the task. Claude may shorten the selected chip to `/setup-aieb`; that is expected. The buyer can instead say **set up AI Employee Builder**. For an expired authorization, open **Customize → Connectors → aieb** and reconnect. Disconnect first only when the host falsely leaves the expired connector marked **Connected**. The browser handles authentication; no local-runtime toggle or local Node installation is required.
 
