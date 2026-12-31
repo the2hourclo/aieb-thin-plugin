@@ -127,6 +127,19 @@ function bumpCount(counterFile, cwd, newCount) {
   }
 }
 
+// Buyers of a single skill (Business Brain, X-Ray or Self-Improving AI) have no `onboard`
+// access, and only the server knows the plan. Every branch below that can reach `onboard`
+// carries this check. It is spelled out here because Hermes ships the hooks without the
+// `setup-aieb` skill.
+const ONE_SKILL_PLAN =
+  "never fetch or resume `onboard`: call `get_skill` the same way for `ai-business-brain`, then `business-x-ray`, then " +
+  "`self-improving-ai`, stop at the first that opens and carry on with that skill, which is the one they bought. Leave any setup " +
+  "files in this folder as they are. If none opens, pass on the server's message once and stop";
+const PLAN_CHECK =
+  "check their plan before anything else: call `get_skill` with `skill_id: meta-create-skill`, `path: SKILL.md`, " +
+  "`section: contents` (a request to sign in is not a lock; let it finish, then try again). If it comes back locked, " +
+  `${ONE_SKILL_PLAN}. Only if \`meta-create-skill\` opens, `;
+
 // The one line a member may be offered on a fresh workspace. Change the wording
 // here and nowhere else; the tests read this constant from the source.
 const FRESH_OFFER_LINE =
@@ -162,7 +175,7 @@ const NUDGE_REMOTE =
   "existing project, so don't push a folder scaffold on them — if the user says no, " +
   "accept it gracefully and stay silent. " +
   "(3) If their first message is already about onboarding (\"onboard me\", \"set up my " +
-  "workspace\"), call the paid `get_skill` tool for `onboard`. " +
+  `workspace\"), ${PLAN_CHECK}call the paid \`get_skill\` tool for \`onboard\`. ` +
   "If the host asks the user to connect AI Employee Builder, let its native secure browser flow finish " +
   "and then retry. Don't ask for a license key in chat and don't double-offer.";
 
@@ -191,8 +204,9 @@ function summarizePhases(phases) {
 function buildResumeNudge(detail, xray = false, hasBrainMap = false) {
   const resume = xray
     ? "fetch `get_skill` with `skill_id: business-x-ray`, `path: SKILL.md` and let it resume its own map " +
-      "rather than restarting"
-    : "fetch `get_skill` with `skill_id: onboard`, `path: SKILL.md` and let it resume (it skips completed " +
+      `rather than restarting. If that comes back locked, ${ONE_SKILL_PLAN}`
+    : `${PLAN_CHECK}` +
+      "fetch `get_skill` with `skill_id: onboard`, `path: SKILL.md` and let it resume (it skips completed " +
       "phases; if the in-progress step is the Business X-Ray, it hands off to `business-x-ray`, which " +
       "resumes its own map rather than restarting)";
   const brainNote = hasBrainMap
@@ -205,8 +219,8 @@ function buildResumeNudge(detail, xray = false, hasBrainMap = false) {
     `[${PLUGIN_NAME} hook] This workspace is MID-ONBOARDING — setup started here but never finished.` +
     (detail ? ` Where it stands: ${detail}.` : "") +
     " If the user's first message is a greeting or open-ended ('hi', 'what's next', 'where were we'), " +
-    "pick the thread up: say in ONE line where you both left off, then continue from the current step — " +
-    `${resume}. NEVER restart onboarding from scratch. If the user ` +
+    "pick the thread up: " +
+    `${resume}. Once the right skill is open, say in ONE line where you both left off and continue from there. NEVER restart onboarding from scratch. If the user ` +
     "came to do something specific, do their thing first and offer the resume once, at a natural pause." +
     brainNote
   );

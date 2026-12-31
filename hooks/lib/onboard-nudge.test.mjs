@@ -45,6 +45,22 @@ function fire(dir, { source: eventSource = "startup", codex = false, data = path
   return output.additionalContext;
 }
 
+// Only the server knows the plan, so the instruction itself must check it before `onboard` is ever
+// fetched. The same text reaches every buyer; these assertions follow it for each single-skill plan.
+const FETCH_ONBOARD = /`skill_id: onboard`|`get_skill` tool for `onboard`/g;
+function planChecked(text, label) {
+  const check = text.indexOf("call `get_skill` with `skill_id: meta-create-skill`");
+  const locked = text.indexOf("If it comes back locked, never fetch or resume `onboard`", check);
+  const opens = text.indexOf("Only if `meta-create-skill` opens, ", locked);
+  const fetches = [...text.matchAll(FETCH_ONBOARD)].map((m) => m.index);
+  assert.ok(check >= 0 && locked > check && opens > locked, `${label}: the plan is checked, with a locked branch`);
+  assert.ok(fetches.length === 1 && fetches[0] > opens, `${label}: onboard is fetched only after the plan check opens`);
+  const route = text.slice(locked, opens);
+  for (const plan of ["business-x-ray", "self-improving-ai"]) assert.ok(route.includes(`\`${plan}\``), `${label}: a ${plan} buyer is sent to ${plan}`);
+  assert.match(route, /stop at the first that opens and carry on with that skill/);
+  assert.match(route, /Leave any setup files in this folder as they are/);
+}
+
 try {
   // ---- Fresh workspace: conditional routing, one offer -------------------------------------------------------------
   const fresh = fire(workspace());
@@ -70,6 +86,7 @@ try {
   assert.match(fresh, /if the user says no, accept it gracefully and stay silent/);
   assert.match(fresh, /\(3\) If their first message is already about onboarding/);
   assert.match(fresh, /get_skill` tool for `onboard`/);
+  planChecked(fresh.slice(fresh.indexOf("(3) If their first message")), "fresh workspace");
   assert.match(fresh, /If the host asks the user to connect AI Employee Builder/);
   assert.doesNotMatch(fresh, /connect AIEB/);
   assert.match(fresh, /Don't ask for a license key in chat/);
@@ -96,7 +113,7 @@ try {
   assert.equal(fire(workspace((dir) => put(dir, "BUSINESS-MAP.md", "# Business Map\n")), { codex: true }), null, "existing AI Business Brain workspace (BUSINESS-MAP.md) is silent on Codex");
   console.log("onboard-nudge: silent after three nudges, on compaction, and once skills, BUSINESS-MAP.md, or onboarding exist");
 
-  // ---- Mid-flight onboarding is unchanged --------------------------------------------------------------------------
+  // ---- Mid-flight onboarding checks the plan -------------------------------------------------------------------------
   for (const [label, setup] of [
     ["state file", (dir) => put(dir, ".claude-state/progress-state.yaml", "onboarding:\n  completed_at: null\n  current_step: \"map your business\"\n  phases:\n    scaffold: completed\n    business-os: in-progress\n")],
     ["legacy record", (dir) => put(dir, ".claude-state/onboarding-progress.json", JSON.stringify({ completed_at: null, current_step: "map your business", phases: { scaffold: "completed", "business-os": "in-progress" } }))]
@@ -108,16 +125,28 @@ try {
     assert.match(midFlight, /NEVER restart onboarding from scratch/);
     assert.match(midFlight, /do their thing first and offer the resume once, at a natural pause/);
     assert.match(midFlight, /standalone AI Business Brain access.*stay on `ai-business-brain` and do NOT push Builder onboarding/);
+    planChecked(midFlight, label);
+    assert.ok(midFlight.indexOf("say in ONE line where you both left off") > midFlight.indexOf("Only if `meta-create-skill` opens, "), `${label}: nobody hears about unfinished setup before the plan check`);
     assert.ok(!midFlight.includes(OFFER), `${label}: the fresh-workspace offer is not made mid-flight`);
 
     // Mid-flight state alongside BUSINESS-MAP.md stays entitlement-aware on both Claude and Codex
     for (const codex of [false, true]) {
       const mixed = fire(workspace((dir) => { setup(dir); put(dir, "BUSINESS-MAP.md", "# Business Map\n"); }), { codex });
       assert.ok(mixed, `${label} (codex=${codex}): mixed mid-flight emits entitlement-aware resume`);
+      planChecked(mixed, `${label} with a map (codex=${codex})`);
       assert.match(mixed, /`BUSINESS-MAP\.md` already exists here.*stay on `ai-business-brain` and do NOT push Builder onboarding/);
     }
   }
-  console.log("onboard-nudge: the mid-flight resume branch is unchanged and never makes the fresh-workspace offer");
+  // X-Ray in flight: straight to the X-Ray; a Self-Improving AI-only buyer is still kept off onboard.
+  for (const [label, setup] of [
+    ["state file", (dir) => put(dir, ".claude-state/progress-state.yaml", "onboarding:\n  completed_at: null\n  current_step: \"Business X-Ray\"\n")],
+    ["legacy record", (dir) => put(dir, ".claude-state/onboarding-progress.json", JSON.stringify({ completed_at: null, current_step: "Business X-Ray", phases: {} }))]
+  ]) {
+    const xray = fire(workspace(setup));
+    assert.match(xray, /`skill_id: business-x-ray`.*If that comes back locked, never fetch or resume `onboard`.*`self-improving-ai`/, `${label}: X-Ray in flight`);
+    assert.equal([...xray.matchAll(FETCH_ONBOARD)].length, 0, `${label}: X-Ray in flight never fetches onboard`);
+  }
+  console.log("onboard-nudge: the mid-flight resume branch checks the plan and never makes the fresh-workspace offer");
 } finally {
   fs.rmSync(temp, { recursive: true, force: true });
 }

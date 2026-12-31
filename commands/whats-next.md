@@ -20,6 +20,8 @@ Interpret these keys:
 
 ## Step 2 — Branch on where they are
 
+**Check the plan before you offer or resume setup.** Unless onboarding is complete, call `get_skill` with `skill_id: meta-create-skill`, `path: SKILL.md`, `section: contents` first. A request to sign in is not a lock: let it finish, then try again. If it opens, use the branches below. If it comes back locked, they may own a single skill: never fetch or resume `onboard` and don't offer workspace setup, even when a state file is present. Try `ai-business-brain`, then `business-x-ray`, then `self-improving-ai` the same way, and stop at the first that opens. Tell them that skill is ready and offer to start or continue it. Leave the state files as they are. If none opens, pass on the server's message once and stop.
+
 **No state file (fresh workspace).** They haven't onboarded on this machine. Don't invent progress. If AI Employee Builder is connected, say one line and offer to set up: *"Nothing saved here yet — want me to set up your workspace and install your Business OS? About 10 minutes."* then invoke setup (in the Claude app, select `/ai-employee-builder:setup-aieb`; the selected chip may show `/setup-aieb`) or fetch the `onboard` skill if already connected. The natural-language route **set up AI Employee Builder** also works. If they only want the free map, tell them to say **map my business**.
 
 **Onboarding not complete** (`onboarding.completed_at` absent, file present). Resume onboarding from its `current_step` — do not restart it from the top.
@@ -37,7 +39,7 @@ Say one line naming what is already finished so their earlier work still counts,
 1. One line of orientation — what's already done (name the finished ladder stages / roadmap builds), so they feel the progress.
 2. The next move — read out `next.say` verbatim if present; otherwise name the pending `roadmap` item's `build` and offer to build it.
 3. If `next.blocker` is set, name it plainly: *"One thing's blocking it: {blocker} — sort that and I can build it for you."* Offer to help clear the blocker first.
-4. Offer to run it now. On yes, fetch the skill that owns that move (onboarding → `onboard`; map the business → `business-x-ray`; build a skill → `meta-create-skill`; wire a system → `meta-create-skill` system flow) and continue straight into it.
+4. Offer to run it now. On yes, fetch the skill that owns that move (onboarding → `onboard`, only after the plan check above; map the business → `business-x-ray`; build a skill → `meta-create-skill`; wire a system → `meta-create-skill` system flow) and continue straight into it.
 
 **Everything complete** (ladder finished, no pending roadmap item). Nothing to resume — say so and celebrate it. Offer the real next options: build another AI employee, or make the existing ones run themselves (the autonomy stage). Don't manufacture busywork.
 
