@@ -46,6 +46,13 @@ assert.match(check, /Connection[\s\S]*Membership[\s\S]*Workspace/);
 assert.match(command, /before[^\n]*reading state or fetching onboarding/i);
 assert.match(command, /plan-aware access probe[\s\S]*standalone `ai-business-brain`/);
 assert.match(command, /standalone \*\*AI Business Brain\*\* buyers route directly to `ai-business-brain` \(never `onboard`\)/);
+// X-Ray-only and Self-Improving AI-only buyers: their own route, before any onboarding state is read.
+const oneSkillGuard = setup.indexOf("**One-skill guard");
+assert.ok(oneSkillGuard > preflight && oneSkillGuard < setup.indexOf("For Builder or full-membership accounts, read `.claude-state/progress-state.yaml` first"), "one-skill guard must come after the folder check and before onboarding state");
+assert.match(setup, /One-skill guard[^\n]*`business-x-ray` or `self-improving-ai`[^\n]*\*\*Never fetch or resume `onboard`\*\*, in a new folder or in one with an unfinished/);
+assert.match(command, /X-Ray-only or Self-Improving AI-only buyers go to the skill they bought \(never `onboard` either\)/);
+assert.match(check, /found only `business-x-ray` or `self-improving-ai`, skip items 1 to 5/);
+assert.match(check, /\*\*X-Ray-only\*\* or \*\*Self-Improving AI-only\*\* buyers this is not a finding/);
 
 const expectedVersion = "0.45.1";
 for (const relative of ["plugin.json", ".claude-plugin/plugin.json", ".codex-plugin/plugin.json"]) {
